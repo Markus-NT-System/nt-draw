@@ -103,6 +103,8 @@ table.segs tr.sel:hover td{background:var(--acc2)}
   <button class="btn" id="undo" title="Ångra (Ctrl+Z)">↶ Ångra</button>
   <button class="btn" id="redo" title="Gör om (Ctrl+Y)">↷ Gör om</button>
   <div class="sp"></div>
+  <button class="btn pri" id="saveDrawing" title="Sparar PDF och JSON i ritningens mapp (Ctrl+S)" hidden>Spara ritning</button>
+  <button class="btn" id="openDrawing" title="Öppnar en sparad ritning för redigering (Ctrl+O)" hidden>Öppna ritning</button>
   <button class="btn pri" id="expPdf">Spara PDF</button>
   <button class="btn" id="expSvg">SVG</button>
   <button class="btn" id="expPng" title="Ritningsbladet som bild (300 dpi)">PNG</button>
@@ -265,9 +267,14 @@ function demoDoc(){const d=newDoc();
 let doc;
 let undoS=[],redoS=[];
 function beginChange(){undoS.push(JSON.stringify(doc));if(undoS.length>200)undoS.shift();redoS=[]}
-function changed(){enforceAngles();doc.pts.forEach(p=>{p.x=r6(p.x);p.y=r6(p.y)});renderAll();store.set('ntrit.current',JSON.stringify(doc))}
+function changed(){enforceAngles();doc.pts.forEach(p=>{p.x=r6(p.x);p.y=r6(p.y)});renderAll();const j=JSON.stringify(doc);store.set('ntrit.current',j);setDirty(j!==lastSaved)}
+let lastSaved=null,isDirty=false;
+function setDirty(v){if(v===isDirty)return;isDirty=v;if(window.ntDesktop&&window.ntDesktop.setDirty)window.ntDesktop.setDirty(v)}
+function markSaved(){lastSaved=JSON.stringify(doc);setDirty(false)}
 function undo(){if(!undoS.length)return;redoS.push(JSON.stringify(doc));doc=JSON.parse(undoS.pop());clearSel();syncFields();changed()}
 function redo(){if(!redoS.length)return;undoS.push(JSON.stringify(doc));doc=JSON.parse(redoS.pop());syncFields();changed()}
+const FORMAT_VERSION=1; // höj när ritningsformatet ändras, och lägg till omvandling i loadDoc
+function versionOk(d){const v=+d.version||1;if(v>FORMAT_VERSION){toast('Ritningen är sparad i en nyare version av NT Draw (format '+v+'). Uppdatera programmet innan du öppnar den.',6000);return false}return true}
 function validDoc(d){return d&&Array.isArray(d.pts)&&d.pts.every(p=>isFinite(p.x)&&isFinite(p.y))}
 function loadDoc(d){const base=newDoc();doc=Object.assign(base,d);doc.dim=Object.assign(newDoc().dim,d.dim||{});doc.title=Object.assign(newDoc().title,d.title||{});doc.sheet=Object.assign(newDoc().sheet,d.sheet||{});doc.hidden=Array.isArray(d.hidden)?d.hidden.map(k=>String(k).replace(/^b([xy])\d:/,'b$1:')):[];
   {const k=newKutter(),dk=d.kutter||{};k.show=!!dk.show;k.ovrigt=String(dk.ovrigt||'');(dk.rows||[]).slice(0,KN).forEach((r,i)=>{k.rows[i]={verktyg:String(r&&r.verktyg||''),schims:String(r&&r.schims||'')}});doc.kutter=k}
@@ -1093,13 +1100,14 @@ let libs=null;
 async function loadLib(local,cdn){try{await loadScript(local)}catch(e){await loadScript(cdn)}}
 function loadLibs(){if(!libs)libs=(async()=>{if(!window.jspdf)await loadLib('vendor/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js');
   if(!window.svg2pdf)await loadLib('vendor/svg2pdf.umd.min.js','https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js')})().catch(e=>{libs=null;throw e});return libs}
+async function buildPdf(){showTab('sheet');await loadLibs();const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const el=$('#sheet');if(typeof pdf.svg==='function')await pdf.svg(el,{x:0,y:0,width:297,height:210});else await window.svg2pdf.svg2pdf(el,pdf,{x:0,y:0,width:297,height:210});
+  pdf.setProperties({title:doc.title.benamning||'Ritning',subject:'Ritnr '+(doc.title.ritnr||'')+' rev '+(doc.title.rev||''),creator:'NT Draw'});
+  return pdf.output('arraybuffer')}
 async function exportPDF(){
   if(doc.pts.length<2){toast('Rita en profil först.');return}
   const btn=$('#expPdf');btn.disabled=true;btn.textContent='Skapar PDF…';
-  try{showTab('sheet');await loadLibs();const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
-    const el=$('#sheet');if(typeof pdf.svg==='function')await pdf.svg(el,{x:0,y:0,width:297,height:210});else await window.svg2pdf.svg2pdf(el,pdf,{x:0,y:0,width:297,height:210});
-    pdf.setProperties({title:doc.title.benamning||'Ritning',creator:'NT Ritverktyg'});
-    await saveFile(fileBase()+'.pdf',new Blob([pdf.output('arraybuffer')],{type:'application/pdf'}),'application/pdf')}
+  try{await saveFile(fileBase()+'.pdf',new Blob([await buildPdf()],{type:'application/pdf'}),'application/pdf')}
   catch(e){console.error(e);toast('PDF kunde inte skapas ('+(e.message||e)+'). Prova SVG i stället.',5000)}
   finally{btn.disabled=false;btn.textContent='Spara PDF'}}
 $('#expPdf').onclick=exportPDF;
@@ -1115,8 +1123,29 @@ async function exportPNG(){if(doc.pts.length<2){toast('Rita en profil först.');
 $('#expPng').onclick=exportPNG;
 $('#expJson').onclick=()=>saveFile(fileBase()+'.json',JSON.stringify(doc,null,2),'application/json');
 $('#impJson').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!validDoc(d))throw 0;beginChange();loadDoc(d);changed();showTab(ui.tab);fitView();toast('Ritningen är inläst.')}catch(_){toast('Filen kunde inte läsas som en ritning.')}});
+  try{const d=JSON.parse(await f.text());if(!validDoc(d))throw 0;if(!versionOk(d))return;beginChange();loadDoc(d);changed();showTab(ui.tab);fitView();toast('Ritningen är inläst.')}catch(_){toast('Filen kunde inte läsas som en ritning.')}});
 
+/* Spara/öppna ritning – bara i datorprogrammet. En mapp per ritnummer, en fil per revision:
+   <ritningsmapp>/<ritnr>/<ritnr>_rev-<rev>.json + .pdf. JSON är originalet, PDF:en är för visning. */
+const NT=window.ntDesktop&&window.ntDesktop.saveDrawing?window.ntDesktop:null;
+async function saveDrawing(){
+  if(!NT)return;if(doc.pts.length<2){toast('Rita en profil först.');return}
+  const t=doc.title;if(!String(t.ritnr||'').trim()){showTab('sheet');toast('Fyll i ritningsnummer (Ritnr) i ritningshuvudet innan du sparar.',5000);return}
+  if(!String(t.rev||'').trim()){toast('Fyll i revision (Rev) i ritningshuvudet innan du sparar.',5000);return}
+  const btn=$('#saveDrawing');btn.disabled=true;btn.textContent='Sparar…';
+  try{const pdf=await buildPdf();const json=JSON.stringify(Object.assign({},doc,{version:FORMAT_VERSION}),null,2);
+    const r=await NT.saveDrawing({ritnr:String(t.ritnr).trim(),rev:String(t.rev).trim(),json,pdf});
+    if(r&&r.ok){markSaved();toast('Sparad: '+r.folder+' (rev '+t.rev+')',4000)}else if(r&&r.error)toast(r.error,6000)}
+  catch(e){console.error(e);toast('Kunde inte spara ritningen ('+(e.message||e)+').',6000)}
+  finally{btn.disabled=false;btn.textContent='Spara ritning'}}
+async function openDrawing(){
+  if(!NT)return;if(isDirty&&!(await ask('Du har osparade ändringar. Öppna en annan ritning ändå?','Öppna')))return;
+  const r=await NT.openDrawing();if(!r)return;if(r.error){toast(r.error,6000);return}
+  let d;try{d=JSON.parse(r.text)}catch(e){toast('Filen kunde inte läsas som en ritning.');return}
+  if(!validDoc(d)){toast('Filen kunde inte läsas som en ritning.');return}if(!versionOk(d))return;
+  beginChange();loadDoc(d);changed();markSaved();showTab(ui.tab);fitView();toast('Öppnad: '+r.name)}
+if(NT){$('#saveDrawing').hidden=false;$('#openDrawing').hidden=false;$('#saveDrawing').onclick=saveDrawing;$('#openDrawing').onclick=openDrawing;
+  NT.onMenu(cmd=>{if(cmd==='save')saveDrawing();else if(cmd==='open')openDrawing()})}
 /* utkast */
 function getDrafts(){try{return JSON.parse(store.get('ntrit.drafts')||'[]')}catch(e){return []}}
 function renderDrafts(){const d=getDrafts();$('#drafts').innerHTML=d.length?d.map((x,i)=>`<li><span title="${esc(x.name)}">${esc(x.name)}<br><small>${esc(x.saved)}</small></span><button class="btn" data-o="${i}">Öppna</button><button class="x" data-d="${i}" title="Ta bort">×</button></li>`).join(''):'<li class="small">Inga sparade utkast.</li>'}
