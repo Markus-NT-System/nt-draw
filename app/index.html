@@ -217,6 +217,14 @@ table.segs tr.sel:hover td{background:var(--acc2)}
     <select id="finger"><option value="">Ingen</option><option value="vertikal">Vertikal – fingrarna syns på flatsidan</option><option value="horisontell">Horisontell – fingrarna syns på kanten</option></select>
     <label class="f">Anmärkning</label><textarea data-t="anm" placeholder="t.ex. toleranser, ytbehandling"></textarea>
 
+    <h2>Storlekar (tabellritning)</h2>
+    <label class="chk"><input type="checkbox" id="vOn"> Flera bredder på samma ritning</label>
+    <div id="vBox">
+      <label class="f">Del som töjs när bredden ändras</label><select id="vLo"></select>
+      <label class="f">Bredder B i mm (mellanslag mellan)</label><input type="text" id="vList" placeholder="t.ex. 95 120 145">
+      <div class="small" id="vInfo" style="margin-top:4px"></div>
+    </div>
+
     <h2>Kutterbestyckning</h2>
     <label class="chk"><input type="checkbox" id="kShow"> Visa på ritningsbladet</label>
     <div class="krow khead"><span></span><span>Verktyg</span><span>Schims</span></div>
@@ -257,7 +265,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 /* ===================== Dokument ===================== */
 const KN=8;
 function newKutter(){return {show:false,rows:Array.from({length:KN},()=>({verktyg:'',schims:''})),ovrigt:''}}
-function newDoc(){return {version:1,pts:[],closed:false,lock:false,sheet:{mirror:false,mont:''},L:2400,finger:'',kutter:newKutter(),dim:{style:'chain',angles:true,totals:true,radii:true},hidden:[],
+function newDoc(){return {version:1,pts:[],closed:false,lock:false,sheet:{mirror:false,mont:''},L:2400,finger:'',kutter:newKutter(),dim:{style:'chain',angles:true,totals:true,radii:true},hidden:[],var:{on:false,lo:null,list:[]},
   title:{benamning:'',kund:'',forfragan:'',material:'',ritadAv:'',datum:today(),ritnr:'',rev:'A',anm:''}}}
 function demoDoc(){const d=newDoc();
   const pts=[[0,0],[114,0],[114,7],[120,7],[120,14],[114,14],[114,21],[0,21],[0,14],[6,14],[6,7],[0,7]];
@@ -297,6 +305,7 @@ function versionOk(d){const v=+d.version||1;if(v>FORMAT_VERSION){toast('Ritninge
 function validDoc(d){return d&&Array.isArray(d.pts)&&d.pts.every(p=>isFinite(p.x)&&isFinite(p.y))}
 function loadDoc(d){geomPrev=null;const base=newDoc();doc=Object.assign(base,d);doc.dim=Object.assign(newDoc().dim,d.dim||{});doc.title=Object.assign(newDoc().title,d.title||{});doc.sheet=Object.assign(newDoc().sheet,d.sheet||{});doc.hidden=Array.isArray(d.hidden)?d.hidden.map(k=>String(k).replace(/^b([xy])\d:/,'b$1:')):[];
   {const k=newKutter(),dk=d.kutter||{};k.show=!!dk.show;k.ovrigt=String(dk.ovrigt||'');(dk.rows||[]).slice(0,KN).forEach((r,i)=>{k.rows[i]={verktyg:String(r&&r.verktyg||''),schims:String(r&&r.schims||'')}});doc.kutter=k}
+  {const dv=d.var||{};doc.var={on:!!dv.on,lo:isFinite(parseFloat(dv.lo))?+dv.lo:null,list:(Array.isArray(dv.list)?dv.list:[]).map(Number).filter(v=>v>0)}}
   doc.pts=doc.pts.map(p=>({gq:p.gq?1:undefined,av:p.av,x:+p.x,y:+p.y,r:+p.r||0,c:+p.c||0,s:SURF[p.s]?p.s:''}));clearSel();syncFields()}
 
 /* ===================== Ytor ===================== */
@@ -399,7 +408,9 @@ function genDims(P,closed,T,u,opt){opt=Object.assign({hidden:doc.hidden||[]},opt
     const isP=it=>primLow?it.lowVis:it.highVis,isS=it=>primLow?it.highVis:it.lowVis;
     const last=info.length-1;
     const prim=info.filter((it,k)=>k===0||k===last||isP(it)||!isS(it));
-    let sec=info.filter((it,k)=>k!==0&&k!==last&&isS(it)&&!isP(it));
+    /* Andra sidans kedja ritas så fort den sidan har hörn. Den tar med ALLA hörn som syns från den sidan –
+       även de som också finns på första sidan (t.ex. 7 mm på båda sidor) – så att varje sida är fullt måttsatt. */
+    let sec=info.filter((it,k)=>k!==0&&k!==last&&isS(it));
     if(sec.length)sec=[info[0],...sec,info[last]];
     const HB=new Set(opt.hidden||[]);
     /* dolda brytpunkter i en kedja: måtten på båda sidor slås ihop till ett */
@@ -876,11 +887,14 @@ $('#finger').onchange=e=>{beginChange();doc.finger=e.target.value;changed();if(u
 $('#kShow').onchange=e=>{doc.kutter.show=e.target.checked;changed();if(e.target.checked&&ui.tab!=='sheet')toast('Kutterbestyckningen visas på fliken Ritningsblad A4.')};
 document.querySelectorAll('#right [data-k]').forEach(el=>el.addEventListener('input',()=>{doc.kutter.rows[+el.dataset.k][el.dataset.kf]=el.value;changed()}));
 $('#kOvr').addEventListener('input',e=>{doc.kutter.ovrigt=e.target.value;changed()});
+$('#vOn').onchange=e=>{beginChange();doc.var.on=e.target.checked;changed();if(e.target.checked)toast('Bredden skrivs som B på ritningsbladet. Ange bredderna i listan.',3500)};
+$('#vLo').onchange=e=>{beginChange();doc.var.lo=+e.target.value;changed()};
+$('#vList').addEventListener('change',e=>{const l=String(e.target.value).split(/[\s;]+/).map(num).filter(v=>v>0);const vi=varInfo();const bad=vi?l.filter(v=>!(v>vi.min+0.05)):[];const ok=vi?l.filter(v=>v>vi.min+0.05):l;if(bad.length)toast('För smal – bredden måste vara större än '+fmt(vi.min)+' mm: '+bad.map(fmt).join(', '),4000);beginChange();doc.var.list=[...new Set(ok.map(v=>Math.round(v*10)/10))].sort((a,b)=>a-b);e.target.value=doc.var.list.map(fmt).join(' ');changed()});
 $('#shMirror').onchange=e=>{beginChange();doc.sheet.mirror=e.target.checked;changed();if(ui.tab!=='sheet')toast('Vändningen syns på fliken Ritningsblad A4.')};
 $('#shMont').onchange=e=>{beginChange();doc.sheet.mont=e.target.value;changed();if(ui.tab!=='sheet'&&e.target.value)toast('Monteringen syns på fliken Ritningsblad A4.')};
 $('#fitBtn').onclick=fitView;
 $('#undo').onclick=undo;$('#redo').onclick=redo;
-function syncFields(){document.querySelectorAll('#right [data-t]').forEach(el=>el.value=doc.title[el.dataset.t]||'');
+function syncFields(){document.querySelectorAll('#right [data-t]').forEach(el=>el.value=doc.title[el.dataset.t]||'');$('#vList').value=(doc.var&&doc.var.list||[]).map(fmt).join(' ');
   $('#shMirror').checked=!!doc.sheet.mirror;$('#shMont').value=doc.sheet.mont||'';$('#lockBox').checked=!!doc.lock;$('#finger').value=doc.finger||'';$('#kShow').checked=doc.kutter.show;document.querySelectorAll('#right [data-k]').forEach(el=>el.value=doc.kutter.rows[+el.dataset.k][el.dataset.kf]);$('#kOvr').value=doc.kutter.ovrigt;$('#dimStyle').value=doc.dim.style;$('#dimRad').checked=doc.dim.radii!==false;$('#dimAng').checked=doc.dim.angles;$('#dimTot').checked=doc.dim.totals}
 
 /* ===================== Ritningsblad A4 ===================== */
@@ -913,9 +927,41 @@ function dimsExtent(D,Q,fs){const pts=Q.slice();D.lins.forEach(d=>{pts.push(d.D1
   D.angs.forEach(a=>{const t=add(a.V,mul(nrm(add(a.ref,a.ds)),13));pts.push(add(t,P2(-5,-3)),add(t,P2(5,3)))});
   (D.chams||[]).forEach(c=>{const e=add(c.mid,mul(c.n,12));pts.push(add(e,P2(c.n.x>=0?14:-14,-3)))});
   D.rads.forEach(r=>{const dir=r.dir;const e=add(r.M,mul(dir,9));pts.push(add(e,P2(dir.x>=0?10:-10,-3)))});return bbox(pts)}
+/* ===================== Storlekar (tabellritning) =====================
+   Samma profil i flera bredder. En del i bredd (mellan två x-lägen) töjs; allt annat behåller sina mått.
+   På ritningsbladet skrivs bredden som B, mått som innehåller den töjda delen som B−k, och en tabell visar B per variant. */
+function varInfo(P){P=P||doc.pts;if(!doc.var||!doc.var.on||!doc.closed||P.length<3)return null;const xs=uniqSorted(P.map(p=>p.x),0.01);if(xs.length<2)return null;
+  const ints=[];for(let i=0;i<xs.length-1;i++)ints.push({lo:xs[i],hi:xs[i+1],w:xs[i+1]-xs[i]});
+  let it=doc.var.lo!=null?ints.find(t=>Math.abs(t.lo-doc.var.lo)<0.01):null;if(!it)it=ints.reduce((a,t)=>t.w>a.w+1e-9?t:a);
+  const W=xs[xs.length-1]-xs[0];return {ints,lo:it.lo,hi:it.hi,W,min:W-it.w}}
+function varList(vi){const l=(doc.var.list||[]).filter(v=>v>vi.min+0.05);return l.length?l:[vi.W]}
+function variantPts(B){const vi=varInfo();if(!vi)return doc.pts;const d=B-vi.W;return doc.pts.map(p=>Object.assign({},p,{x:p.x>=vi.hi-0.005?r6(p.x+d):p.x}))}
+let sheetVar=null;
+function varLabel(a,b){if(!sheetVar||a>sheetVar.lo+0.005||b<sheetVar.hi-0.005)return null;const k=sheetVar.W-(b-a);return Math.abs(k)<0.005?'B':'B−'+fmt(k)}
+function applyVar(D,P){if(!sheetVar)return D;D.lins.forEach(d=>{const e=d.edit;if(!e)return;let a,b;
+    if(e.kind==='stretch'&&e.axis==='x'){a=e.lo;b=e.hi}else if(e.kind==='seg'){const n=P.length,p=P[e.i],q=P[(e.i+1)%n];if(Math.abs(p.y-q.y)>1e-6)return;a=Math.min(p.x,q.x);b=Math.max(p.x,q.x)}else return;
+    const t=varLabel(a,b);if(t)d.text=t});return D}
+function varNr(B){const r=(doc.title.ritnr||'').trim();return (r?r+'-':'')+fmt(B)}
+let kutterEnd=16;
+function varTable(){const vi=varInfo();if(!vi)return '';const x=220,w=67,rh=6.2,c2=22;let y=doc.kutter.show?kutterEnd+6:16;const H=(()=>{const ys=doc.pts.map(p=>p.y);return Math.max(...ys)-Math.min(...ys)})();
+  let rows=varList(vi);const maxRows=Math.max(1,Math.floor((166-y-5-rh)/rh));const cut=rows.length>maxRows;if(cut)rows=rows.slice(0,maxRows);
+  let o=sText(x,y+3,'STORLEKAR',2.8,{bold:true});let yy=y+5;
+  o+=`<rect x="${x}" y="${yy}" width="${w}" height="${rh}" fill="#eee" stroke="#000" stroke-width="0.25"/>`;
+  o+=sText(x+1.2,yy+4.2,'Ritn.nr',2.3,{bold:true})+sText(x+w-c2-12,yy+4.2,'B',2.3,{bold:true,anchor:'end'})+sText(x+w-c2+1.2,yy+4.2,'Mått',2.3,{bold:true});yy+=rh;
+  rows.forEach(B=>{o+=sRect(x,yy,w,rh,0.25)+sText(x+1.2,yy+4.2,varNr(B),2.5)+sText(x+w-c2-12,yy+4.2,fmt(B),2.5,{anchor:'end'})+sText(x+w-c2+1.2,yy+4.2,fmt(H)+'×'+fmt(B),2.5);yy+=rh});
+  o+=sLine(P2(x+w-c2,y+5),P2(x+w-c2,yy),0.25);
+  if(cut)o+=sText(x,yy+3.5,'Fler storlekar får inte plats – se JSON.',2);
+  return o}
+function renderVarUI(){const on=!!(doc.var&&doc.var.on);$('#vOn').checked=on;$('#vOn').disabled=!doc.closed;$('#vBox').style.display=on?'block':'none';if(!on)return;
+  const vi=varInfo();const sel=$('#vLo');if(!vi){sel.innerHTML='';$('#vInfo').textContent='Stäng profilen först.';return}
+  const sig=vi.ints.map(t=>f3(t.lo)+':'+f3(t.hi)).join('|')+'#'+f3(vi.lo);
+  if(sel.dataset.sig!==sig){sel.innerHTML=vi.ints.map(t=>`<option value="${f3(t.lo)}"${Math.abs(t.lo-vi.lo)<0.01?' selected':''}>${fmt(t.lo)} – ${fmt(t.hi)}  (${fmt(t.w)} mm)</option>`).join('');sel.dataset.sig=sig}
+  const bad=(doc.var.list||[]).filter(v=>!(v>vi.min+0.05));
+  $('#vInfo').innerHTML='Ritad bredd: <b>'+fmt(vi.W)+'</b> mm. Bredden måste vara större än '+fmt(vi.min)+' mm (resten av profilen).'+(bad.length?'<br><span style="color:#c2410c">För smal, visas inte: '+bad.map(fmt).join(', ')+'</span>':'')+
+    (doc.var.list&&doc.var.list.length?'':'<br>Skriv bredderna ovan – annars visas bara den ritade bredden.')}
 function sheetLayout(){const b=bbox(densePts(doc.pts,doc.closed));const W=b.maxX-b.minX,H=b.maxY-b.minY;
   /* breda, låga profiler: ändvy överst och 3D under. Annars sida vid sida */
-  const Wv=doc.kutter.show?200:267;/* med kutterbestyckning tar tabellen högerkanten */
+  const Wv=(doc.kutter.show||varInfo())?200:267;/* med kutterbestyckning eller storlekstabell tar tabellen högerkanten */
   const mo=!!(doc.sheet.mont&&doc.closed);
   if(W>1.6*H){if(!mo)return {prof:{x:15,y:16,w:Wv,h:86},iso:{x:15,y:108,w:Wv,h:52}};
     const h1=Math.round(Wv/2);return {prof:{x:15,y:16,w:Wv,h:80},iso:{x:15,y:104,w:h1-4,h:56},mont:{x:15+h1+4,y:104,w:Wv-h1-4,h:56}}}
@@ -931,11 +977,11 @@ function montView(R){const P=doc.pts,ax=doc.sheet.mont;const dd=fitOffset(P,ax);
   const Tm=p=>P2(cx+(p.x-mx)*s,cy-(p.y-my)*s);let o='';
   o+=`<path d="${outlinePath(P,true,Tm,s)}" fill="rgb(240,226,200)" stroke="#000" stroke-width="0.45" stroke-linejoin="round"/>`;
   o+=`<path d="${outlinePath(Pb,true,Tm,s)}" fill="rgb(214,192,152)" stroke="#000" stroke-width="0.45" stroke-linejoin="round"/>`;
-  const bb=bbox(P);let D={lins:[],angs:[],rads:[]};
-  if(ax==='x'){const y=Tm(P2(0,bb.minY)).y,F1=Tm(P2(bb.minX,bb.minY)),F2=Tm(P2(bb.minX+dd,bb.minY));D.lins.push({F1,F2,D1:P2(F1.x,y+7),D2:P2(F2.x,y+7),text:fmt(dd),g:{spans:[]}})}
+  const bb=bbox(P);let D={lins:[],angs:[],rads:[]};const ddT=(sheetVar&&ax==='x')?(Math.abs(sheetVar.W-dd)<0.005?'B':'B−'+fmt(sheetVar.W-dd)):fmt(dd);
+  if(ax==='x'){const y=Tm(P2(0,bb.minY)).y,F1=Tm(P2(bb.minX,bb.minY)),F2=Tm(P2(bb.minX+dd,bb.minY));D.lins.push({F1,F2,D1:P2(F1.x,y+7),D2:P2(F2.x,y+7),text:ddT,g:{spans:[]}})}
   else{const x=Tm(P2(bb.maxX,0)).x,F1=Tm(P2(bb.maxX,bb.minY)),F2=Tm(P2(bb.maxX,bb.minY+dd));D.lins.push({F1,F2,D1:P2(x+7,F1.y),D2:P2(x+7,F2.y),text:fmt(dd),g:{spans:[]}})}
   o+=renderDims(D,{u:1,fs:2.6,col:'#000',lw:0.18},false);
-  const top=Tm(P2(0,b.minY)).y;o+=sText(R.x+R.w/2,Math.min(R.y+R.h,top+(ax==='x'?14:6)),'MONTERING – '+(ax==='x'?'täckande bredd ':'täckande höjd ')+fmt(dd)+'   SKALA '+fmtScale(s),2.8,{bold:true,anchor:'middle'});
+  const top=Tm(P2(0,b.minY)).y;o+=sText(R.x+R.w/2,Math.min(R.y+R.h,top+(ax==='x'?14:6)),'MONTERING – '+(ax==='x'?'täckande bredd ':'täckande höjd ')+(ax==='x'?ddT:fmt(dd))+'   SKALA '+fmtScale(s),2.8,{bold:true,anchor:'middle'});
   return o}
 function mirrorKey(k,b){/* vänd 180°: x och y speglas, och sidan en kedja ligger på byts (under↔över, höger↔vänster) */
   const mx=v=>f3(b.minX+b.maxX-(+v)),my=v=>f3(b.minY+b.maxY-(+v));let m;
@@ -954,11 +1000,11 @@ function kutterTable(){const k=doc.kutter;const x=220,y=16,w=67,c1=13,c3=15,rh=6
   k.rows.forEach((r,i)=>{o+=sRect(x,yy,w,rh,0.25)+sText(x+1.2,yy+4.2,String(i+1),2.6,{bold:true})+sText(x+c1+1.2,yy+4.2,fit(r.verktyg,w-c1-c3-2,2.5),2.5)+sText(x+w-c3+1.2,yy+4.2,fit(r.schims,c3-2,2.5),2.5);yy+=rh});
   o+=sLine(P2(x+c1,y+5),P2(x+c1,yy),0.25)+sLine(P2(x+w-c3,y+5),P2(x+w-c3,yy),0.25);
   const lines=wrapText(k.ovrigt,44);const bh=Math.max(14,5+lines.length*3.6+2);yy+=2;
-  o+=sRect(x,yy,w,bh,0.25)+sText(x+1.2,yy+2.6,'Övrigt / maskininstruktioner',1.9);lines.slice(0,Math.floor((166-yy-6)/3.6)).forEach((l,i)=>o+=sText(x+1.5,yy+6.4+i*3.6,l,2.5));
+  kutterEnd=yy+bh;o+=sRect(x,yy,w,bh,0.25)+sText(x+1.2,yy+2.6,'Övrigt / maskininstruktioner',1.9);lines.slice(0,Math.floor((166-yy-6)/3.6)).forEach((l,i)=>o+=sText(x+1.5,yy+6.4+i*3.6,l,2.5));
   return o}
 function profileView(){const P=doc.pts;const R=sheetLayout().prof;const Dn=densePts(P,doc.closed),b=bbox(Dn);
   const mx=(b.minX+b.maxX)/2,my=(b.minY+b.maxY)/2;let s=SCALES[SCALES.length-1],ex=null;
-  for(const sc of SCALES){const Tt=p=>P2((p.x-mx)*sc,-(p.y-my)*sc);const D=genDims(P,doc.closed,Tt,1,doc.dim);const e=dimsExtent(D,Dn.map(Tt),sheetSt.fs);
+  for(const sc of SCALES){const Tt=p=>P2((p.x-mx)*sc,-(p.y-my)*sc);const D=applyVar(genDims(P,doc.closed,Tt,1,doc.dim),P);const e=dimsExtent(D,Dn.map(Tt),sheetSt.fs);
     if(e.maxX-e.minX<=R.w&&e.maxY-e.minY<=R.h-5){s=sc;ex=e;break}}
   sheetScaleText=fmtScale(s);
   const cx=ex?R.x+(R.w-(ex.maxX-ex.minX))/2-ex.minX:R.x+R.w/2,cy=ex?R.y+(R.h-5-(ex.maxY-ex.minY))/2-ex.minY:R.y+R.h/2;
@@ -966,7 +1012,7 @@ function profileView(){const P=doc.pts;const R=sheetLayout().prof;const Dn=dense
   o+=`<path d="${outlinePath(P,doc.closed,Tp,s)}" fill="none" stroke="#000" stroke-width="0.5" stroke-linejoin="round"/>`;
   o+=surfTextures(P,doc.closed,Tp,1,'#000',0.4);
   o+=surfMarkers(P,doc.closed,Tp,1,'#000');
-  o+=renderDims(genDims(P,doc.closed,Tp,1,doc.dim),sheetSt,false);
+  o+=renderDims(applyVar(genDims(P,doc.closed,Tp,1,doc.dim),P),sheetSt,false);
   const us=usedSurf();if(us.length){const ly=ex?Math.min(R.y+R.h+3,cy+ex.maxY+5):R.y+R.h+3;const lbl='ÄNDVY'+(doc.sheet.mirror?' (SPEGELVÄND)':'')+'   SKALA '+fmtScale(s);let lx=(ex?cx+ex.minX:R.x)+lbl.length*2.8*0.62+8;
     o+=sText(lx,ly,'YTOR:',2.6,{bold:true});lx+=11;const lx0=lx;let ly2=ly;us.forEach(k=>{const iw=14+SURF[k].name.length*2.6*0.56+6;if(lx+iw>R.x+R.w&&lx>lx0){lx=lx0;ly2+=4.6}const ly=ly2;o+=`<circle cx="${f3(lx+1.6)}" cy="${f3(ly-0.95)}" r="1.75" fill="#fff" stroke="#000" stroke-width="0.22"/>`+sText(lx+1.6,ly-0.15,SURF[k].k,2.3,{bold:true,anchor:'middle'})+surfSample(lx+4.5,ly-2.2,8,k,1,'#000',0.35)+sText(lx+14,ly,SURF[k].name,2.6);lx+=14+SURF[k].name.length*2.6*0.56+6})}
   o+=sText(ex?cx+ex.minX:R.x,ex?Math.min(R.y+R.h+3,cy+ex.maxY+5):R.y+R.h+3,(doc.sheet.mirror?'ÄNDVY (VÄND 180°)   SKALA ':'ÄNDVY   SKALA ')+fmtScale(s),2.8,{bold:true});return o}
@@ -1030,18 +1076,20 @@ function renderSheet(){
   s+=`<rect x="0" y="0" width="297" height="210" fill="#fff"/>`+sRect(10,10,277,190,0.5);
   sheetScaleText='';let views='';
   const origP=doc.pts,origH=doc.hidden;
+  {const vi=varInfo();sheetVar=vi?{lo:vi.lo,hi:vi.hi,W:vi.W}:null;if(sheetVar&&doc.sheet.mirror){const b=bbox(origP),m=b.minX+b.maxX;sheetVar={lo:m-vi.hi,hi:m-vi.lo,W:vi.W}}}
   try{if(doc.sheet.mirror&&origP.length>=2){const b=bbox(origP);doc.pts=origP.map(p=>Object.assign({},p,{x:r6(b.minX+b.maxX-p.x),y:r6(b.minY+b.maxY-p.y)}));doc.hidden=(origH||[]).map(k=>mirrorKey(k,b))}
     if(doc.pts.length>=2){views+=profileView()+isoView();const L=sheetLayout();if(L.mont)views+=montView(L.mont)}
     else views+=sText(148,95,'Ingen profil ritad ännu',4,{anchor:'middle'})}
   finally{doc.pts=origP;doc.hidden=origH}
   if(doc.kutter.show)views+=kutterTable();
-  s+=views+titleBlock();$('#sheet').innerHTML=s}
+  views+=varTable();
+  s+=views+titleBlock();sheetVar=null;$('#sheet').innerHTML=s}
 
 /* ===================== Flikar, rendering ===================== */
 function showTab(t){ui.tab=t;$('#tabDraw').classList.toggle('on',t==='draw');$('#tabSheet').classList.toggle('on',t==='sheet');
   $('#drawView').hidden=t!=='draw';$('#sheetView').hidden=t!=='sheet';if(t==='sheet')renderSheet();else renderCanvas()}
 $('#tabDraw').onclick=()=>showTab('draw');$('#tabSheet').onclick=()=>showTab('sheet');
-function renderAll(){renderCanvas();renderTable();if(ui.tab==='sheet')renderSheet();$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length}
+function renderAll(){renderCanvas();renderTable();renderVarUI();if(ui.tab==='sheet')renderSheet();$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length}
 window.addEventListener('resize',()=>renderCanvas());
 
 /* ===================== 3D-utskrift (3MF + STL) ===================== */
@@ -1064,8 +1112,8 @@ function earClip(poly){/* poly moturs. Returnerar trianglar som index */const id
       if(ok){tris.push([ia,ib,ic]);idx.splice(k,1);found=true;break}}
     if(!found)return null}
   if(idx.length===3)tris.push([idx[0],idx[1],idx[2]]);return tris}
-function buildMesh(L){if(!doc.closed||doc.pts.length<3)return {err:'Profilen måste vara stängd.'};
-  let poly=printOutline(doc.pts);if(area(poly)<0)poly=poly.slice().reverse();const b=bbox(poly);poly=poly.map(p=>P2(r6(p.x-b.minX),r6(p.y-b.minY)));
+function buildMesh(L,P){P=P||doc.pts;if(!doc.closed||P.length<3)return {err:'Profilen måste vara stängd.'};
+  let poly=printOutline(P);if(area(poly)<0)poly=poly.slice().reverse();const b=bbox(poly);poly=poly.map(p=>P2(r6(p.x-b.minX),r6(p.y-b.minY)));
   const tris=earClip(poly);if(!tris)return {err:'Profilen korsar sig själv någonstans – rätta ritningen först.'};
   const n=poly.length,V=[],F=[];poly.forEach(p=>V.push([p.x,p.y,0]));poly.forEach(p=>V.push([p.x,p.y,L]));
   tris.forEach(([a,b2,c])=>{F.push([a,c,b2]);F.push([n+a,n+b2,n+c])});
@@ -1091,6 +1139,11 @@ function makeZip(files){/* okomprimerad zip (store) */const enc=new TextEncoder(
   return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:'application/zip'})}
 function zipBytes(files){return makeZip(files)}
 async function export3D(){const L=num($('#prLen').value);if(!(L>0&&L<=1000)){toast('Ange en längd mellan 0 och 1000 mm.');return}
+  const vi=varInfo();if(vi){/* en 3MF + STL per bredd i samma zip */const files={};let txt='3D-utskrift från NT Draw – '+(doc.title.benamning||'')+'\r\nEnhet: millimeter. Profilen ligger på bordet med längden uppåt (Z).\r\n\r\n';
+    for(const B of varList(vi)){const m=buildMesh(L,variantPts(B));if(m.err){toast(m.err,4000);return}const nm=fileBase()+'_B'+fmt(B).replace(',','.')+'_'+fmt(L).replace(',','.')+'mm';
+      files[nm+'.3mf']=new Uint8Array(await makeZip(make3MF(m)).arrayBuffer());files[nm+'.stl']=makeSTL(m);txt+=nm+': '+fmt(m.w)+' x '+fmt(m.h)+' x '+fmt(L)+' mm\r\n'}
+    files['LASMIG.txt']=txt+'\r\nKontrollera i slicern att skalan är 100 %.\r\n';$('#prInfo').textContent='Senast: '+varList(vi).length+' bredder, längd '+fmt(L)+' mm.';
+    await saveFile(fileBase()+'_storlekar_'+fmt(L).replace(',','.')+'mm.zip',makeZip(files),'application/zip');return}
   const m=buildMesh(L);if(m.err){toast(m.err,4000);return}
   const base=fileBase()+'_'+fmt(L).replace(',','.')+'mm';const tm=make3MF(m);
   const inner3mf=makeZip(tm);const u8=new Uint8Array(await inner3mf.arrayBuffer());
