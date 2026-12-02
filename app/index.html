@@ -425,7 +425,7 @@ function genDims(P,closed,T,u,opt){opt=Object.assign({hidden:doc.hidden||[]},opt
         const D1=axis==='x'?P2(F1.x,pos):P2(pos,F1.y),D2=axis==='x'?P2(F2.x,pos):P2(pos,F2.y);
         const meta=isTotal?null:{hideKey:bkey(low,(k===0&&items.length>2)?b.v:(k===items.length-2&&items.length>2?a.v:b.v)),
           inner:(orig||[]).filter(it=>it.v>a.v+0.005&&it.v<b.v-0.005&&HB.has(bkey(low,it.v))).map(it=>bkey(low,it.v)),canHide:items.length>2};
-        out.lins.push({F1,F2,D1,D2,text:fmt(b.v-a.v),edit:{kind:'stretch',axis,lo:a.v,hi:b.v},g,tot:isTotal||items.length===2,meta,key:'c'+axis+(low?0:1)+(isTotal?'t':'')+':'+f3(a.v)+':'+f3(b.v)})}};
+        out.lins.push({F1,F2,D1,D2,text:fmt(b.v-a.v),edit:{kind:'stretch',axis,lo:a.v,hi:b.v,side:(isTotal||items.length===2)?null:low,ia:low?a.mn:a.mx,ib:low?b.mn:b.mx,vals:items.map(it=>it.v)},g,tot:isTotal||items.length===2,meta,key:'c'+axis+(low?0:1)+(isTotal?'t':'')+':'+f3(a.v)+':'+f3(b.v)})}};
     const primF=filt(prim,primLow),secF=sec.length?filt(sec,!primLow):[];
     place(primF,primLow,0,false,prim);
     if(primF.length>2&&opt.totals)place(info,primLow,1,true);
@@ -516,7 +516,10 @@ function stretch(axis,at,delta,dir){const c=axis==='x'?'x':'y';doc.pts.forEach(p
 function setSegLen(i,newL){const P=doc.pts,n=P.length,a=P[i],b=P[(i+1)%n];const v=sub(b,a),L=len(v);if(L<1e-9||!(newL>0))return false;
   const d=mul(v,1/L),delta=newL-L;
   if(!doc.closed){for(let j=i+1;j<n;j++){P[j].x+=d.x*delta;P[j].y+=d.y*delta}}
-  else{if(lockBox()&&(Math.abs(d.x)<1e-9||Math.abs(d.y)<1e-9)){const ax=Math.abs(d.x)>Math.abs(d.y)?'x':'y';const r=lockedResize(ax,Math.min(a[ax],b[ax]),Math.max(a[ax],b[ax]),delta);if(r===false)return false;if(r===true)return true}
+  else{if(Math.abs(d.x)<1e-9||Math.abs(d.y)<1e-9){const ax=Math.abs(d.x)>Math.abs(d.y)?'x':'y',sg=Math.sign(d[ax]),ib=(i+1)%n;
+      if(moveCluster(ax,ib,sg*delta,sg>0?a[ax]:-Infinity,sg>0?Infinity:a[ax],true))return true;
+      if(moveCluster(ax,i,-sg*delta,sg>0?-Infinity:b[ax],sg>0?b[ax]:Infinity,true))return true;
+      toast(lockBox()?'Får inte plats inom det låsta yttermåttet.':'Får inte plats.');return false}
     const bx=b.x,by=b.y;if(Math.abs(d.x)>1e-9)stretch('x',bx,d.x*delta,d.x);if(Math.abs(d.y)>1e-9)stretch('y',by,d.y*delta,d.y)}
   return true}
 function setSegAngWrap(i,deg){setSegAng(i,deg);const av=doc.pts[i].av;if(av){const st=avState(i);av.deg=st.deg;av.side=st.side}}
@@ -529,6 +532,20 @@ function chamfer(j,c){const P=doc.pts,n=P.length,V=P[j],A=P[(j-1+n)%n],B=P[(j+1)
 /* ===== Låst yttermått ===== */
 function lockBox(){return doc.lock&&doc.closed&&doc.pts.length>=3?bbox(doc.pts):null}
 function lockWarn(){const n=Date.now();if(n-(lockWarn.t||0)<2500)return;lockWarn.t=n;const b=bbox(doc.pts);toast('Yttermåttet är låst ('+fmt(b.maxX-b.minX)+' × '+fmt(b.maxY-b.minY)+'). Klicka på totalmåttet för att ändra det, eller ta bort låset.',3500)}
+/* Hörnen på SAMMA SIDA som ett visst hörn och på samma läge (axis-värde).
+   Hörn på samma läge räknas till samma sida om de sitter ihop med en linje längs läget, eller om avståndet mellan dem
+   (tvärs över) är litet jämfört med profilens storlek. Not och fjäder på samma höjd blir då två olika grupper. */
+function sideCluster(axis,idx){const P=doc.pts,o=axis==='x'?'y':'x',v=P[idx][axis],n=P.length;
+  const ids=P.map((p,i)=>i).filter(i=>Math.abs(P[i][axis]-v)<0.005).sort((i,j)=>P[i][o]-P[j][o]);
+  const b=bbox(P),ext=(o==='x'?b.maxX-b.minX:b.maxY-b.minY)||1;const par={};ids.forEach(i=>par[i]=i);
+  const f=i=>par[i]===i?i:(par[i]=f(par[i]));const u=(i,j)=>{par[f(i)]=f(j)};
+  for(let k=1;k<ids.length;k++)if(P[ids[k]][o]-P[ids[k-1]][o]<=0.4*ext)u(ids[k],ids[k-1]);
+  edgesOf(P,doc.closed).forEach(([i,j])=>{if(par[i]!==undefined&&par[j]!==undefined)u(i,j)});
+  return ids.filter(i=>f(i)===f(idx))}
+function moveCluster(axis,idx,delta,lo,hi,quiet){const P=doc.pts,nv=P[idx][axis]+delta;
+  if(!(nv>lo+0.005&&nv<hi-0.005)){if(!quiet)toast('Får inte plats – linjen skulle gå förbi nästa linje.');return false}
+  const bb=lockBox();if(bb){const mn=axis==='x'?bb.minX:bb.minY,mx=axis==='x'?bb.maxX:bb.maxY,cv=P[idx][axis];if(nv<mn-0.005||nv>mx+0.005||Math.abs(cv-mn)<0.005||Math.abs(cv-mx)<0.005){if(!quiet)toast('Får inte plats inom det låsta yttermåttet.');return false}}
+  sideCluster(axis,idx).forEach(i=>{P[i][axis]=r6(P[i][axis]+delta)});return true}
 function moveLine(axis,at,delta){doc.pts.forEach(p=>{if(Math.abs(p[axis]-at)<0.005)p[axis]+=delta})}
 function lockedResize(axis,lo,hi,delta){/* ändra intervallet lo..hi utan att yttermåttet ändras. 'total' = intervallet ÄR yttermåttet */
   const bb=lockBox(),mn=axis==='x'?bb.minX:bb.minY,mx=axis==='x'?bb.maxX:bb.maxY,e=0.005;
@@ -599,6 +616,10 @@ function grooveForm(ed){const g=ui.gro||(ui.gro={n:2,w:4,d:4,cc:'',round:false})
 function applyEdit(t,val){
   if(!(val>0)){toast('Ange ett mått större än 0.');return}
   beginChange();const e=t.edit;
+  if(e.kind==='stretch'&&e.side!=null&&e.vals){const delta=val-(e.hi-e.lo),vs=e.vals,ix=v=>vs.findIndex(x=>Math.abs(x-v)<0.005);const kb=ix(e.hi),ka=ix(e.lo);let ok=false;
+    if(kb>=0&&kb<vs.length-1)ok=moveCluster(e.axis,e.ib,delta,e.lo,vs[kb+1]);
+    else if(ka>0)ok=moveCluster(e.axis,e.ia,-delta,vs[ka-1],e.hi);
+    if(!ok){undoS.pop();renderCanvas();return}changed();return}
   if(e.kind==='stretch'){const delta=val-(e.hi-e.lo);const r=lockBox()?lockedResize(e.axis,e.lo,e.hi,delta):'total';if(r===false){undoS.pop();renderCanvas();return}if(r==='total')stretch(e.axis,e.hi,delta,1)}
   else if(e.kind==='seg'){if(setSegLen(e.i,val)===false){undoS.pop();renderCanvas();return}}
   changed()}
