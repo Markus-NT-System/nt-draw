@@ -953,7 +953,7 @@ function dimsExtent(D,Q,fs){const pts=Q.slice();D.lins.forEach(d=>{pts.push(d.D1
   D.rads.forEach(r=>{const dir=r.dir;const e=add(r.M,mul(dir,9));pts.push(add(e,P2(dir.x>=0?10:-10,-3)))});return bbox(pts)}
 /* ===================== Storlekar (tabellritning) =====================
    Samma profil i flera bredder. En del i bredd (mellan två x-lägen) töjs; allt annat behåller sina mått.
-   På ritningsbladet skrivs bredden som B, mått som innehåller den töjda delen som B−k, och en tabell visar B per variant. */
+   På ritningsbladet skrivs bredden som B, mått som innehåller den töjda delen som B-k, och en tabell visar B per variant. */
 function varInfo(P){P=P||doc.pts;if(!doc.var||!doc.var.on||!doc.closed||P.length<3)return null;const xs=uniqSorted(P.map(p=>p.x),0.01);if(xs.length<2)return null;
   const ints=[];for(let i=0;i<xs.length-1;i++)ints.push({lo:xs[i],hi:xs[i+1],w:xs[i+1]-xs[i]});
   let it=doc.var.lo!=null?ints.find(t=>Math.abs(t.lo-doc.var.lo)<0.01):null;if(!it)it=ints.reduce((a,t)=>t.w>a.w+1e-9?t:a);
@@ -961,7 +961,7 @@ function varInfo(P){P=P||doc.pts;if(!doc.var||!doc.var.on||!doc.closed||P.length
 function varList(vi){const l=(doc.var.list||[]).filter(v=>v>vi.min+0.05);return l.length?l:[vi.W]}
 function variantPts(B){const vi=varInfo();if(!vi)return doc.pts;const d=B-vi.W;return doc.pts.map(p=>Object.assign({},p,{x:p.x>=vi.hi-0.005?r6(p.x+d):p.x}))}
 let sheetVar=null;
-function varLabel(a,b){if(!sheetVar||a>sheetVar.lo+0.005||b<sheetVar.hi-0.005)return null;const k=sheetVar.W-(b-a);return Math.abs(k)<0.005?'B':'B−'+fmt(k)}
+function varLabel(a,b){if(!sheetVar||a>sheetVar.lo+0.005||b<sheetVar.hi-0.005)return null;const k=sheetVar.W-(b-a);return Math.abs(k)<0.005?'B':'B-'+fmt(k)}
 function applyVar(D,P){if(!sheetVar)return D;D.lins.forEach(d=>{const e=d.edit;if(!e)return;let a,b;
     if(e.kind==='stretch'&&e.axis==='x'){a=e.lo;b=e.hi}else if(e.kind==='seg'){const n=P.length,p=P[e.i],q=P[(e.i+1)%n];if(Math.abs(p.y-q.y)>1e-6)return;a=Math.min(p.x,q.x);b=Math.max(p.x,q.x)}else return;
     const t=varLabel(a,b);if(t)d.text=t});return D}
@@ -1001,7 +1001,7 @@ function montView(R){const P=doc.pts,ax=doc.sheet.mont;const dd=fitOffset(P,ax);
   const Tm=p=>P2(cx+(p.x-mx)*s,cy-(p.y-my)*s);let o='';
   o+=`<path d="${outlinePath(P,true,Tm,s)}" fill="rgb(240,226,200)" stroke="#000" stroke-width="0.45" stroke-linejoin="round"/>`;
   o+=`<path d="${outlinePath(Pb,true,Tm,s)}" fill="rgb(214,192,152)" stroke="#000" stroke-width="0.45" stroke-linejoin="round"/>`;
-  const bb=bbox(P);let D={lins:[],angs:[],rads:[]};const ddT=(sheetVar&&ax==='x')?(Math.abs(sheetVar.W-dd)<0.005?'B':'B−'+fmt(sheetVar.W-dd)):fmt(dd);
+  const bb=bbox(P);let D={lins:[],angs:[],rads:[]};const ddT=(sheetVar&&ax==='x')?(Math.abs(sheetVar.W-dd)<0.005?'B':'B-'+fmt(sheetVar.W-dd)):fmt(dd);
   if(ax==='x'){const y=Tm(P2(0,bb.minY)).y,F1=Tm(P2(bb.minX,bb.minY)),F2=Tm(P2(bb.minX+dd,bb.minY));D.lins.push({F1,F2,D1:P2(F1.x,y+7),D2:P2(F2.x,y+7),text:ddT,g:{spans:[]}})}
   else{const x=Tm(P2(bb.maxX,0)).x,F1=Tm(P2(bb.maxX,bb.minY)),F2=Tm(P2(bb.maxX,bb.minY+dd));D.lins.push({F1,F2,D1:P2(x+7,F1.y),D2:P2(x+7,F2.y),text:fmt(dd),g:{spans:[]}})}
   o+=renderDims(D,{u:1,fs:2.6,col:'#000',lw:0.18},false);
