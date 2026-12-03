@@ -136,6 +136,7 @@ table.segs tr.sel:hover td{background:var(--acc2)}
     <label class="chk"><input type="checkbox" id="dimAng" checked> Visa vinklar på sneda sidor</label>
     <label class="chk"><input type="checkbox" id="dimTot" checked> Visa totalmått</label>
     <label class="chk"><input type="checkbox" id="dimRad" checked> Visa radier och faser</label>
+    <label class="chk" title="Av: fasen anges med benens längd, t.ex. 1,4×45°. På: fasen anges med längden längs snedden, t.ex. Fas 2."><input type="checkbox" id="dimFasSned"> Mät fasen längs snedden</label>
     <div class="row" id="hidRow" style="display:none"><span class="small" id="hidInfo"></span><button class="btn" id="hidAll">Visa alla</button></div>
     <label class="chk" title="Yttermåtten (bredd × höjd) ändras inte när du flyttar linjer eller ändrar inre mått"><input type="checkbox" id="lockBox"> 🔒 Lås yttermått&nbsp;<span id="lockInfo" class="small"></span></label>
     <div class="small">Klicka på ett mått för att ändra det. Högerklicka på ett mått för att dölja eller visa det.</div>
@@ -454,7 +455,7 @@ function genDims(P,closed,T,u,opt){opt=Object.assign({hidden:doc.hidden||[]},opt
       if(closed&&n>=4){const pe=(a-1+n)%n,ne=b;const dx=Math.abs(P[b].x-P[a].x),dy=Math.abs(P[b].y-P[a].y);
         if(((isH(pe)&&isV(ne))||(isV(pe)&&isH(ne)))&&Math.abs(dx-dy)<0.01){/* 45°-fas: etikett "3×45°" */
           const mid=mul(add(Q[a],Q[b]),.5);const d=nrm(sub(Q[b],Q[a]));let nn=P2(d.y,-d.x);if(pip(add(mid,mul(nn,1.5)),Q))nn=mul(nn,-1);
-          out.chams.push({mid,n:nn,text:fmt(dx)+'×45°',key:'f:'+kp(P[a])});used.add(a);used.add(b);return}}
+          out.chams.push({mid,n:nn,text:opt.chamSlant?'Fas '+fmt(len(sub(P[b],P[a]))):fmt(dx)+'×45°',key:'f:'+kp(P[a])});used.add(a);used.add(b);return}}
       const av=P[a].av;if(av){/* vinkel satt via högerklick: mät mot vald grundriktning från den fasta änden */
         const pv=av.pivot==='a'?a:b,mv=av.pivot==='a'?b:a;const V=Q[pv],ds=nrm(sub(Q[mv],V));
         const ref=av.base==='h'?P2(ds.x>=0?1:-1,0):P2(0,ds.y>=0?1:-1);used.add(pv);
@@ -469,7 +470,7 @@ function genDims(P,closed,T,u,opt){opt=Object.assign({hidden:doc.hidden||[]},opt
   }
   function radDims(){const DQ=closed?densePts(P,true).map(T):[];P.forEach((p,j)=>{const f=filletAt(P,closed,j);if(!f)return;if(p.gq&&!f.chamfer&&P[(j-1+P.length)%P.length].r===p.r)return;/* rund spårbotten: ett R-mått per spår räcker */
     if(f.chamfer){const A=T(f.T1),B=T(f.T2);const mid=mul(add(A,B),.5);const d=nrm(sub(B,A));let nn=P2(d.y,-d.x);if(closed&&pip(add(mid,mul(nn,1.5)),DQ))nn=mul(nn,-1);
-      out.chams.push({mid,n:nn,text:Math.abs(f.th-Math.PI/2)<0.01?fmt(f.c)+'×45°':'Fas '+fmt(f.c),key:'f:'+kp(P[j])});return}
+      out.chams.push({mid,n:nn,text:opt.chamSlant?'Fas '+fmt(len(sub(f.T2,f.T1))):(Math.abs(f.th-Math.PI/2)<0.01?fmt(f.c)+'×45°':'Fas '+fmt(f.c)),key:'f:'+kp(P[j])});return}
     const m=add(f.C,mul(nrm(sub(mul(add(f.T1,f.T2),.5),f.C)),f.r));const Mq=T(m);let dir=nrm(sub(Mq,T(f.C)));if(closed&&pip(add(Mq,mul(dir,1.5)),DQ))dir=mul(dir,-1);out.rads.push({C:T(f.C),M:Mq,dir,r:f.r,clamped:f.clamped,key:'r:'+kp(P[j])})})}
 }
 
@@ -785,7 +786,7 @@ svg.addEventListener('contextmenu',e=>{e.preventDefault();const m=mpos(e);
       if(mt.inner.length)h+=`<button data-unhide="${esc(mt.inner.join('|'))}"><span class="ck">👁</span>Dela upp igen (${mt.inner.length+1} mått)</button>`;
       if(!mt.canHide&&!mt.inner.length)h+='<div class="h">Det här är hela kedjan – dölj totalmåttet eller stäng av totalmått i stället.</div>';
       c.innerHTML=h;c.style.display='block';const W=svg.getBoundingClientRect();c.style.left=Math.max(4,Math.min(m.x,W.width-c.offsetWidth-8))+'px';c.style.top=Math.max(4,Math.min(m.y,W.height-c.offsetHeight-8))+'px';return}
-    c.innerHTML=`<div class="h">Mått</div><button data-hide="${esc(k)}"><span class="ck">${hid?'👁':'⊘'}</span>${hid?'Visa måttet på ritningen':'Dölj måttet på ritningen'}</button>`;
+    c.innerHTML=`<div class="h">Mått</div><button data-hide="${esc(k)}"><span class="ck">${hid?'👁':'⊘'}</span>${hid?'Visa måttet på ritningen':'Dölj måttet på ritningen'}</button>`+(k.startsWith('f:')?`<button data-chamslant="1"><span class="ck">⟋</span>${doc.dim.chamSlant?'Mät fasen som ben × 45°':'Mät fasen längs snedden'}</button>`:'');
     c.style.display='block';const W=svg.getBoundingClientRect();c.style.left=Math.max(4,Math.min(m.x,W.width-c.offsetWidth-8))+'px';c.style.top=Math.max(4,Math.min(m.y,W.height-c.offsetHeight-8))+'px';return}
   const ed=hitEdge(m.x,m.y);if(ed==null){closeCtx();return}
   if(!ui.selE.has(ed)){clearSel();ui.selE.add(ed)}const ids=[...ui.selE];renderAll();
@@ -805,6 +806,7 @@ svg.addEventListener('contextmenu',e=>{e.preventDefault();const m=mpos(e);
   const W=svg.getBoundingClientRect();c.style.left=Math.max(4,Math.min(m.x,W.width-c.offsetWidth-8))+'px';c.style.top=Math.max(4,Math.min(m.y,W.height-c.offsetHeight-8))+'px'});
 $('#ctx').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.groove!==undefined){grooveForm(+b.dataset.groove);return}
+  if(b.dataset.chamslant){beginChange();doc.dim.chamSlant=!doc.dim.chamSlant;closeCtx();syncFields();changed();return}
   if(b.dataset.unhide){beginChange();const rm=new Set(b.dataset.unhide.split('|'));doc.hidden=(doc.hidden||[]).filter(k=>!rm.has(k));closeCtx();changed();return}
   if(b.dataset.hide!==undefined){const k=b.dataset.hide;beginChange();const h=new Set(doc.hidden||[]);h.has(k)?h.delete(k):h.add(k);doc.hidden=[...h];closeCtx();changed();return}
   if(b.dataset.ang){const deg=num($('#ctxAng').value);if(!(deg>=0&&deg<90)){toast('Skriv en vinkel mellan 0 och 89,9 grader.');return}
@@ -901,6 +903,7 @@ $('#dimStyle').onchange=e=>{doc.dim.style=e.target.value;changed()};
 $('#dimAng').onchange=e=>{doc.dim.angles=e.target.checked;changed()};
 $('#dimTot').onchange=e=>{doc.dim.totals=e.target.checked;changed()};
 $('#dimRad').onchange=e=>{doc.dim.radii=e.target.checked;changed()};
+$('#dimFasSned').onchange=e=>{beginChange();doc.dim.chamSlant=e.target.checked;changed()};
 $('#hidAll').onclick=()=>{beginChange();doc.hidden=[];changed()};
 $('#lockBox').onchange=e=>{beginChange();doc.lock=e.target.checked;changed()};
 document.querySelectorAll('#right [data-t]').forEach(el=>el.addEventListener('input',()=>{doc.title[el.dataset.t]=el.value;changed()}));
@@ -916,7 +919,7 @@ $('#shMont').onchange=e=>{beginChange();doc.sheet.mont=e.target.value;changed();
 $('#fitBtn').onclick=fitView;
 $('#undo').onclick=undo;$('#redo').onclick=redo;
 function syncFields(){document.querySelectorAll('#right [data-t]').forEach(el=>el.value=doc.title[el.dataset.t]||'');$('#vList').value=(doc.var&&doc.var.list||[]).map(fmt).join(' ');
-  $('#shMirror').checked=!!doc.sheet.mirror;$('#shMont').value=doc.sheet.mont||'';$('#lockBox').checked=!!doc.lock;$('#finger').value=doc.finger||'';$('#kShow').checked=doc.kutter.show;document.querySelectorAll('#right [data-k]').forEach(el=>el.value=doc.kutter.rows[+el.dataset.k][el.dataset.kf]);$('#kOvr').value=doc.kutter.ovrigt;$('#dimStyle').value=doc.dim.style;$('#dimRad').checked=doc.dim.radii!==false;$('#dimAng').checked=doc.dim.angles;$('#dimTot').checked=doc.dim.totals}
+  $('#shMirror').checked=!!doc.sheet.mirror;$('#shMont').value=doc.sheet.mont||'';$('#lockBox').checked=!!doc.lock;$('#finger').value=doc.finger||'';$('#kShow').checked=doc.kutter.show;document.querySelectorAll('#right [data-k]').forEach(el=>el.value=doc.kutter.rows[+el.dataset.k][el.dataset.kf]);$('#kOvr').value=doc.kutter.ovrigt;$('#dimStyle').value=doc.dim.style;$('#dimRad').checked=doc.dim.radii!==false;$('#dimFasSned').checked=!!doc.dim.chamSlant;$('#dimAng').checked=doc.dim.angles;$('#dimTot').checked=doc.dim.totals}
 
 /* ===================== Ritningsblad A4 ===================== */
 const SCALES=[50,20,10,5,2,1,0.5,0.2,0.1,0.05,0.02,0.01];
