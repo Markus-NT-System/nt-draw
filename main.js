@@ -4,6 +4,7 @@
 const { app, BrowserWindow, Menu, dialog, shell, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { autoUpdater } = require('electron-updater');
 
 let win = null;
@@ -77,6 +78,7 @@ function setupMenu() {
     { label: 'Arkiv', submenu: [
       { label: 'Öppna ritning…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
       { label: 'Spara ritning', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
+      { label: 'Innehållsförteckning…', accelerator: 'CmdOrCtrl+I', click: () => send('register') },
       { type: 'separator' },
       { label: 'Välj ritningsmapp…', click: () => chooseRoot() },
       { label: 'Visa ritningsmappen', click: () => { const r = getRoot(); if (r) shell.openPath(r); } },
@@ -178,7 +180,7 @@ function writeAtomic(file, data) { const tmp = file + '.tmp'; fs.writeFileSync(t
 
 ipcMain.on('nt-dirty', (e, v) => { dirty = !!v; });
 
-ipcMain.handle('nt-save-drawing', async (e, { ritnr, rev, json, pdf }) => {
+ipcMain.handle('nt-save-drawing', async (e, { ritnr, rev, json, pdf, id }) => {
   const nr = safeName(ritnr), rv = safeName(rev);
   if (!nr) return { ok: false, error: 'Ritningen saknar ritningsnummer.' };
   if (!rv) return { ok: false, error: 'Ritningen saknar revision.' };
@@ -195,6 +197,15 @@ ipcMain.handle('nt-save-drawing', async (e, { ritnr, rev, json, pdf }) => {
   }
   const dir = path.join(root, nr), base = nr + '_rev-' + rv;
   const fJson = path.join(dir, base + '.json'), fPdf = path.join(dir, base + '.pdf');
+  // Har någon annan tagit samma nummer? (T.ex. två datorer som reserverade samtidigt innan SharePoint hann synka.)
+  const krock = nummerKrock(dir, id);
+  if (krock) {
+    const r = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['Avbryt', 'Spara ändå'], defaultId: 0, cancelId: 0, title: 'Numret används redan',
+      message: 'Ritningsnummer ' + nr + ' verkar höra till en annan ritning.', detail: krock + '\n\nVälj Avbryt och ta ett nytt nummer i Innehållsförteckningen (Ctrl+I), om det inte är samma profil.'
+    });
+    if (r.response !== 1) return { ok: false };
+  }
   if (fs.existsSync(fJson) || fs.existsSync(fPdf)) {
     const r = await dialog.showMessageBox(win, {
       type: 'question', buttons: ['Avbryt', 'Skriv över'], defaultId: 0, cancelId: 0, title: 'Revisionen finns redan',
@@ -207,6 +218,8 @@ ipcMain.handle('nt-save-drawing', async (e, { ritnr, rev, json, pdf }) => {
     fs.mkdirSync(dir, { recursive: true });
     writeAtomic(fJson, json);
     writeAtomic(fPdf, Buffer.from(pdf));
+    // Ritningen finns nu på riktigt, så reservationen behövs inte längre.
+    try { fs.unlinkSync(path.join(dir, RES_FIL)); } catch (err) { /* fanns ingen */ }
     return { ok: true, folder: path.join(path.basename(root), nr) };
   } catch (err) {
     return { ok: false, error: 'Kunde inte spara: ' + (err && err.message || err) };
@@ -229,4 +242,156 @@ ipcMain.handle('nt-open-drawing', async () => {
   }
   try { return { text: fs.readFileSync(file, 'utf8'), name: path.basename(file, '.json') }; }
   catch (err) { return { error: 'Kunde inte läsa filen: ' + (err && err.message || err) }; }
+});
+
+/* ===== Innehållsförteckning och nummerserier =====
+   Mapparna i ritningsmappen är facit: en mapp per ritningsnummer. Det finns ingen separat registerfil som kan hamna i otakt.
+   Ritningar som bara finns i NT System (app/ntsystem-ritningar.json) räknas också som upptagna nummer.
+   "Ny ritning" i en serie tar nästa nummer efter det högsta som används och skapar mappen direkt med en reservationsfil,
+   så att numret är upptaget även innan ritningen är sparad. */
+const SERIER = [
+  { fran: 100, till: 199, namn: 'Paneler, golv, vindskivor, lockläkt' },
+  { fran: 200, till: 299, namn: 'Hustimmer, reglar, lister (även kundunika)' },
+  { fran: 300, till: 399, namn: 'Special – engångsorder, prov och övrigt' }
+];
+const PREFIX = 'R.';
+const RES_FIL = '_reserverad.json';
+const nrTal = (nr) => { const m = /^R\.(\d+)$/i.exec(String(nr || '').trim()); return m ? +m[1] : null; };
+// Revisionsordning: A < B < … < Z < AA. Siffror (1, 2 …) sorteras som tal.
+function revJmf(a, b) { a = String(a); b = String(b); if (/^\d+$/.test(a) && /^\d+$/.test(b)) return a - b; return a.length - b.length || a.localeCompare(b); }
+const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function lasJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }
+
+function ntSystemRitningar() {
+  const d = lasJson(path.join(__dirname, 'app', 'ntsystem-ritningar.json'));
+  return (d && Array.isArray(d.ritningar)) ? d.ritningar : [];
+}
+
+// Tjocklek × bredd ur profilens punkter (y = tjocklek, x = bredd). Flera bredder om ritningen har en storlekstabell.
+function dimensionAv(d) {
+  const P = Array.isArray(d && d.pts) ? d.pts.filter(p => isFinite(p.x) && isFinite(p.y)) : [];
+  if (P.length < 2) return '';
+  const xs = P.map(p => +p.x), ys = P.map(p => +p.y);
+  const rnd = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+  const t = Math.max(...ys) - Math.min(...ys), b = Math.max(...xs) - Math.min(...xs);
+  const bredder = (d.var && d.var.on && Array.isArray(d.var.list) && d.var.list.length) ? d.var.list : [b];
+  return rnd(t) + 'x' + bredder.map(rnd).join('/');
+}
+
+// Läser en ritningsmapp: alla revisioner, senaste revisionens uppgifter och ev. reservation.
+function lasMapp(root, namn) {
+  const dir = path.join(root, namn);
+  let filer = []; try { filer = fs.readdirSync(dir); } catch (e) { return null; }
+  const re = new RegExp('^' + escRe(namn) + '_rev-(.+)\\.json$', 'i');
+  const revs = filer.map(f => (re.exec(f) || [])[1]).filter(Boolean).sort(revJmf);
+  const res = filer.includes(RES_FIL) ? lasJson(path.join(dir, RES_FIL)) : null;
+  if (!revs.length && !res) return null; // inte en ritningsmapp
+  const post = { nr: namn, revs, reservation: res || null };
+  if (revs.length) {
+    const rev = revs[revs.length - 1], d = lasJson(path.join(dir, namn + '_rev-' + rev + '.json')) || {};
+    const t = d.title || {};
+    Object.assign(post, { rev, benamning: t.benamning || '', kund: t.kund || '', ritadAv: t.ritadAv || '', datum: t.datum || '', dimension: dimensionAv(d) });
+    post.harPdf = filer.includes(namn + '_rev-' + rev + '.pdf');
+  }
+  return post;
+}
+
+function lasRegister() {
+  const root = getRoot();
+  if (!root) return { ok: false, error: 'Ritningsmappen finns inte på den här datorn. Om det är en SharePoint-mapp: kontrollera att den är synkad i OneDrive (Arkiv → Välj ritningsmapp…).' };
+  const map = new Map();
+  for (const n of ntSystemRitningar()) map.set(n.nr.toUpperCase(), { nr: n.nr, ntSystem: n });
+  let namn = [];
+  try { namn = fs.readdirSync(root, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name); } catch (e) { return { ok: false, error: 'Kunde inte läsa ritningsmappen: ' + e.message }; }
+  for (const n of namn) {
+    const m = lasMapp(root, n); if (!m) continue;
+    const k = n.toUpperCase(); map.set(k, Object.assign(map.get(k) || {}, m));
+  }
+  const ritningar = [...map.values()].sort((a, b) => {
+    const x = nrTal(a.nr), y = nrTal(b.nr);
+    if (x != null && y != null) return x - y; if (x != null) return -1; if (y != null) return 1; return a.nr.localeCompare(b.nr, 'sv');
+  });
+  const upptagna = new Set(ritningar.map(r => nrTal(r.nr)).filter(v => v != null));
+  const serier = SERIER.map(s => Object.assign({}, s, { nasta: nastaNr(s, upptagna) }));
+  return { ok: true, root, mapp: path.basename(root), prefix: PREFIX, serier, ritningar };
+}
+
+// Nästa nummer = ett efter det högsta som används i serien (luckor lämnas, de kan vara borttagna ritningar).
+function nastaNr(s, upptagna) {
+  let max = s.fran - 1;
+  for (const n of upptagna) if (n >= s.fran && n <= s.till && n > max) max = n;
+  return max + 1 <= s.till ? PREFIX + (max + 1) : null;
+}
+
+// Returnerar en förklaring om mappen redan tillhör en annan ritning än den som sparas, annars null.
+function nummerKrock(dir, id) {
+  if (!fs.existsSync(dir)) return null;
+  const namn = path.basename(dir);
+  const res = lasJson(path.join(dir, RES_FIL));
+  const re = new RegExp('^' + escRe(namn) + '_rev-.+\\.json$', 'i');
+  let ids = [];
+  try { ids = fs.readdirSync(dir).filter(f => re.test(f)).map(f => (lasJson(path.join(dir, f)) || {}).id).filter(Boolean); } catch (e) { return null; }
+  if (ids.length) {
+    if (!id || ids.includes(id)) return null;
+    return 'Mappen innehåller redan sparade revisioner av en annan ritning.';
+  }
+  if (res && res.id && res.id !== id) {
+    return 'Numret reserverades av ' + (res.reserveradAv || 'okänd') + (res.dator ? ' (' + res.dator + ')' : '') + ' ' + String(res.datum || '').slice(0, 16).replace('T', ' ') + '.';
+  }
+  return null;
+}
+
+ipcMain.handle('nt-register', async () => lasRegister());
+
+ipcMain.handle('nt-reserve-number', async (e, { fran }) => {
+  const reg = lasRegister(); if (!reg.ok) return reg;
+  const s = SERIER.find(x => x.fran === fran); if (!s) return { ok: false, error: 'Okänd serie.' };
+  const upptagna = new Set(reg.ritningar.map(r => nrTal(r.nr)).filter(v => v != null));
+  let n = nrTal(nastaNr(s, upptagna));
+  if (n == null) return { ok: false, error: 'Serien ' + PREFIX + s.fran + ' är full (sista numret är ' + PREFIX + s.till + ').' };
+  const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  for (; n <= s.till; n++) {
+    const dir = path.join(reg.root, PREFIX + n);
+    try { fs.mkdirSync(dir); } catch (err) { if (err.code === 'EEXIST') continue; return { ok: false, error: 'Kunde inte skapa mappen: ' + err.message }; }
+    let anv = ''; try { anv = os.userInfo().username; } catch (err) { /* okänt */ }
+    try {
+      writeAtomic(path.join(dir, RES_FIL), JSON.stringify({ nr: PREFIX + n, id, reserveradAv: anv, dator: os.hostname(), datum: new Date().toISOString() }, null, 2));
+    } catch (err) { try { fs.rmdirSync(dir); } catch (e2) { /* */ } return { ok: false, error: 'Kunde inte reservera numret: ' + err.message }; }
+    return { ok: true, nr: PREFIX + n, id };
+  }
+  return { ok: false, error: 'Serien ' + PREFIX + s.fran + ' är full.' };
+});
+
+// Släpper ett reserverat nummer – bara om mappen inte innehåller något annat än reservationen.
+ipcMain.handle('nt-release-number', async (e, { nr }) => {
+  const root = getRoot(); if (!root) return { ok: false, error: 'Ritningsmappen saknas.' };
+  const n = safeName(nr); if (!n) return { ok: false };
+  const dir = path.join(root, n);
+  let filer = []; try { filer = fs.readdirSync(dir); } catch (err) { return { ok: false, error: 'Mappen finns inte.' }; }
+  if (filer.some(f => f !== RES_FIL)) return { ok: false, error: 'Mappen ' + n + ' innehåller filer, så numret släpps inte.' };
+  try { if (filer.includes(RES_FIL)) fs.unlinkSync(path.join(dir, RES_FIL)); fs.rmdirSync(dir); return { ok: true }; }
+  catch (err) { return { ok: false, error: 'Kunde inte släppa numret: ' + err.message }; }
+});
+
+// Öppnar senaste revisionen av ett ritningsnummer direkt från innehållsförteckningen.
+ipcMain.handle('nt-open-by-nr', async (e, { nr }) => {
+  const root = getRoot(); if (!root) return { error: 'Ritningsmappen saknas.' };
+  const n = safeName(nr); const m = n && lasMapp(root, n);
+  if (!m || !m.revs.length) return { error: 'Ritning ' + nr + ' är inte sparad i NT Draw än.' };
+  const f = path.join(root, n, n + '_rev-' + m.rev + '.json');
+  try { return { text: fs.readFileSync(f, 'utf8'), name: path.basename(f, '.json') }; }
+  catch (err) { return { error: 'Kunde inte läsa filen: ' + err.message }; }
+});
+
+// Innehållsförteckning.pdf i ritningsmappen, för kollegor som inte har NT Draw.
+ipcMain.handle('nt-save-register-pdf', async (e, { pdf }) => {
+  const root = getRoot(); if (!root) return { ok: false, error: 'Ritningsmappen saknas.' };
+  try { writeAtomic(path.join(root, 'Innehållsförteckning.pdf'), Buffer.from(pdf)); return { ok: true, file: path.join(path.basename(root), 'Innehållsförteckning.pdf') }; }
+  catch (err) { return { ok: false, error: 'Kunde inte spara Innehållsförteckning.pdf' + (err.code === 'EBUSY' || err.code === 'EPERM' ? ' – är filen öppen i ett annat program?' : ': ' + err.message) }; }
+});
+
+ipcMain.handle('nt-show-folder', async (e, { nr }) => {
+  const root = getRoot(); if (!root) return;
+  const dir = nr ? path.join(root, safeName(nr)) : root;
+  shell.openPath(fs.existsSync(dir) ? dir : root);
 });

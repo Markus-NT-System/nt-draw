@@ -94,6 +94,29 @@ table.segs tr.sel:hover td{background:var(--acc2)}
 .drafts li small{color:var(--mut)}
 .chk{display:flex;align-items:center;gap:6px;margin:3px 0}
 .kbd{font-family:ui-monospace,monospace;background:#f0ede7;border-radius:4px;padding:0 4px}
+/* Innehållsförteckning */
+#reg{position:fixed;inset:0;background:rgba(20,24,30,.35);display:none;align-items:center;justify-content:center;z-index:15}
+#reg .rbox{background:#fff;border-radius:10px;width:min(1180px,96vw);height:min(820px,92vh);display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#reg .rhead{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+#reg .rhead h3{margin:0;font-size:15px}
+#reg .rser{display:flex;gap:8px;flex-wrap:wrap}
+#reg .rser .card{border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:10px}
+#reg .rser .card b{font-size:14px}
+#reg .rtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#reg .rtools input[type=text]{width:260px}
+#reg .rbody{flex:1;overflow:auto}
+#reg table{width:100%;border-collapse:collapse}
+#reg th{position:sticky;top:0;background:#faf9f6;font-size:11px;color:var(--mut);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+#reg td{padding:5px 8px;border-bottom:1px solid #f0ede7;vertical-align:top}
+#reg tr.grp td{background:#f4f2ee;font-weight:600;font-size:12px}
+#reg td.nr{white-space:nowrap;font-weight:600}
+#reg td.nr small,#reg td.ben small{display:block;font-weight:400;color:var(--mut)}
+#reg td.anm{font-size:11.5px;color:#9a3412;max-width:260px}
+#reg td.act{white-space:nowrap;text-align:right}
+#reg td.act .btn{padding:2px 8px}
+#reg .st{font-size:11px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+#reg .st.ntd{background:#e7f4ea;color:#166534}#reg .st.oms{background:#e8f0fb;color:#1e4f9a}#reg .st.res{background:#fdf2dc;color:#92400e}#reg .st.nts{background:#f0ede7;color:#57534e}
+#reg .rfoot{padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
 </style>
 </head>
 <body>
@@ -105,6 +128,7 @@ table.segs tr.sel:hover td{background:var(--acc2)}
   <div class="sp"></div>
   <button class="btn pri" id="saveDrawing" title="Sparar PDF och JSON i ritningens mapp (Ctrl+S)" hidden>Spara ritning</button>
   <button class="btn" id="openDrawing" title="Öppnar en sparad ritning för redigering (Ctrl+O)" hidden>Öppna ritning</button>
+  <button class="btn" id="regBtn" title="Alla ritningsnummer och nästa lediga nummer per serie (Ctrl+I)" hidden>Innehållsförteckning</button>
   <button class="btn pri" id="expPdf">Spara PDF</button>
   <button class="btn" id="expSvg">SVG</button>
   <button class="btn" id="expPng" title="Ritningsbladet som bild (300 dpi)">PNG</button>
@@ -239,6 +263,20 @@ table.segs tr.sel:hover td{background:var(--acc2)}
   </aside>
 </main>
 
+<div id="reg"><div class="rbox">
+  <div class="rhead">
+    <h3>Innehållsförteckning <span class="small" id="regMapp"></span></h3>
+    <div class="rser" id="regSer"></div>
+    <div class="rtools">
+      <input type="text" id="regSok" placeholder="Sök nummer, benämning, kund, dimension …">
+      <div class="seg" id="regFilt"><button data-f="" class="on">Alla</button><button data-f="100">R.100</button><button data-f="200">R.200</button><button data-f="300">R.300</button></div>
+      <label class="chk"><input type="checkbox" id="regNts" checked> Visa ritningar som bara finns i NT System</label>
+    </div>
+  </div>
+  <div class="rbody"><table><thead><tr><th>Nr</th><th>Benämning</th><th>Dimension</th><th>Rev</th><th>Datum</th><th>Status</th><th>Anmärkning</th><th></th></tr></thead><tbody id="regRows"></tbody></table></div>
+  <div class="rfoot"><span class="small" id="regInfo"></span><div class="sp"></div>
+    <button class="btn" id="regFolder">Visa ritningsmappen</button><button class="btn" id="regPdf">Spara Innehållsförteckning.pdf</button><button class="btn pri" id="regClose">Stäng</button></div>
+</div></div>
 <div id="modal"><div class="box"><p id="mText"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">Avbryt</button><button class="btn pri" id="mYes">OK</button></div></div></div>
 <div id="toast"></div>
 
@@ -829,6 +867,7 @@ function closeDimEdit(){$('#dimEdit').style.display='none';curEdit=null}
 
 /* tangentbord */
 document.addEventListener('keydown',async e=>{
+  if($('#reg')&&$('#reg').style.display==='flex'){if(e.key==='Escape')closeRegister();return} // innehållsförteckningen är öppen
   const tg=e.target;const typing=tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT');
   if((e.ctrlKey||e.metaKey)&&!typing){if(e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if(e.key.toLowerCase()==='y'){e.preventDefault();redo();return}}
   if(typing||ui.tab!=='draw')return;
@@ -1224,9 +1263,10 @@ async function saveDrawing(){
   const t=doc.title;if(!String(t.ritnr||'').trim()){showTab('sheet');toast('Fyll i ritningsnummer (Ritnr) i ritningshuvudet innan du sparar.',5000);return}
   if(!String(t.rev||'').trim()){toast('Fyll i revision (Rev) i ritningshuvudet innan du sparar.',5000);return}
   const btn=$('#saveDrawing');btn.disabled=true;btn.textContent='Sparar…';
+  if(!doc.id)doc.id=nyttId(); // ritningens id, så att NT Draw ser om två ritningar fått samma nummer
   try{const pdf=await buildPdf();const json=JSON.stringify(Object.assign({},doc,{version:FORMAT_VERSION}),null,2);
-    const r=await NT.saveDrawing({ritnr:String(t.ritnr).trim(),rev:String(t.rev).trim(),json,pdf});
-    if(r&&r.ok){markSaved();toast('Sparad: '+r.folder+' (rev '+t.rev+')',4000)}else if(r&&r.error)toast(r.error,6000)}
+    const r=await NT.saveDrawing({ritnr:String(t.ritnr).trim(),rev:String(t.rev).trim(),json,pdf,id:doc.id});
+    if(r&&r.ok){markSaved();toast('Sparad: '+r.folder+' (rev '+t.rev+')',4000);regPdfTyst()}else if(r&&r.error)toast(r.error,6000)}
   catch(e){console.error(e);toast('Kunde inte spara ritningen ('+(e.message||e)+').',6000)}
   finally{btn.disabled=false;btn.textContent='Spara ritning'}}
 async function openDrawing(){
@@ -1236,7 +1276,79 @@ async function openDrawing(){
   if(!validDoc(d)){toast('Filen kunde inte läsas som en ritning.');return}if(!versionOk(d))return;
   beginChange();loadDoc(d);changed();markSaved();showTab(ui.tab);fitView();toast('Öppnad: '+r.name)}
 if(NT){$('#saveDrawing').hidden=false;$('#openDrawing').hidden=false;$('#saveDrawing').onclick=saveDrawing;$('#openDrawing').onclick=openDrawing;
-  NT.onMenu(cmd=>{if(cmd==='save')saveDrawing();else if(cmd==='open')openDrawing()})}
+  NT.onMenu(cmd=>{if(cmd==='save')saveDrawing();else if(cmd==='open')openDrawing();else if(cmd==='register')openRegister()})}
+/* ===================== Innehållsförteckning =====================
+   Bygger på ritningsmappen (en mapp per nummer) plus ritningarna som bara finns i NT System.
+   Serier: R.100 paneler/golv/vindskivor/lockläkt, R.200 hustimmer/reglar/lister, R.300 special. Produkttypen avgör serien, inte kunden. */
+function nyttId(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}
+const reg={data:null,filt:'',sok:'',nts:true};
+function regSerie(nr){const m=/^R\.(\d+)$/i.exec(nr||'');if(!m)return null;const n=+m[1];return n>=100&&n<400?Math.floor(n/100)*100:null}
+// En rad i förteckningen: uppgifter från NT Draw om ritningen är sparad där, annars från NT System.
+function regRad(r){const n=r.ntSystem||{};const ritad=r.revs&&r.revs.length;
+  let st,stc;if(ritad){st=n.nr?'Omritad':'NT Draw';stc=n.nr?'oms':'ntd'}else if(r.reservation){st='Reserverad';stc='res'}else{st='Bara i NT System';stc='nts'}
+  const res=r.reservation;const resTxt=res?('av '+(res.reserveradAv||'?')+' '+String(res.datum||'').slice(0,10)):'';
+  return {nr:r.nr,tidigare:n.tidigareNr||'',ben:ritad?r.benamning:(n.benamning||''),profil:ritad?'':(n.profil||''),kund:ritad?r.kund:'',
+    dim:ritad?r.dimension:(n.dimension||''),rev:ritad?r.rev:(n.rev||''),datum:ritad?r.datum:(n.datum||''),st,stc,resTxt,
+    anm:ritad?'':(n.anm||''),ritad:!!ritad,res:!!res&&!ritad,nts:!ritad&&!res&&!!n.nr,ntsRev:n.rev||'',serie:regSerie(r.nr)}}
+async function openRegister(){if(!NT||!NT.register)return;$('#reg').style.display='flex';$('#regRows').innerHTML='<tr><td colspan="8" class="small">Läser ritningsmappen …</td></tr>';await loadRegister();$('#regSok').focus()}
+async function loadRegister(){const r=await NT.register();if(!r||!r.ok){reg.data=null;$('#regRows').innerHTML='<tr><td colspan="8">'+esc(r&&r.error||'Kunde inte läsa ritningsmappen.')+'</td></tr>';$('#regSer').innerHTML='';return}
+  reg.data=r;$('#regMapp').textContent='– '+r.mapp;renderRegister()}
+function renderRegister(){const r=reg.data;if(!r)return;
+  $('#regSer').innerHTML=r.serier.map(s=>`<div class="card"><span><span class="small">R.${s.fran} ${esc(s.namn)}</span><br>Nästa: <b>${s.nasta?esc(s.nasta):'serien är full'}</b></span><button class="btn pri" data-ny="${s.fran}" ${s.nasta?'':'disabled'}>Ny ritning</button></div>`).join('');
+  const q=reg.sok.toLowerCase();const rows=r.ritningar.map(regRad).filter(x=>(!reg.filt||String(x.serie)===reg.filt)&&(reg.nts||!x.nts)&&(!q||[x.nr,x.tidigare,x.ben,x.profil,x.kund,x.dim].join(' ').toLowerCase().includes(q)));
+  let html='',grp=undefined;const gname=g=>{const s=r.serier.find(s=>s.fran===g);return s?'R.'+s.fran+' – '+s.namn:'Utan serie'};
+  for(const x of rows){if(x.serie!==grp){grp=x.serie;html+=`<tr class="grp"><td colspan="8">${esc(gname(grp))}</td></tr>`}
+    const act=x.ritad?`<button class="btn" data-open="${esc(x.nr)}">Öppna</button>`:x.res?`<button class="btn" data-rel="${esc(x.nr)}" title="Ta bort reservationen så att numret blir ledigt">Släpp</button>`:x.nts?`<button class="btn" data-redraw="${esc(x.nr)}" title="Börja rita om den här ritningen i NT Draw med samma nummer">Rita om</button>`:'';
+    html+=`<tr><td class="nr">${esc(x.nr)}${x.tidigare?'<small>tidigare '+esc(x.tidigare)+'</small>':''}</td><td class="ben">${esc(x.ben)}${x.profil?'<small>'+esc(x.profil)+'</small>':''}${x.kund?'<small>Kund: '+esc(x.kund)+'</small>':''}</td>
+      <td>${esc(x.dim)}</td><td>${esc(x.rev)}</td><td>${esc(x.datum)}</td><td><span class="st ${x.stc}">${esc(x.st)}</span>${x.resTxt?'<br><small class="small">'+esc(x.resTxt)+'</small>':''}</td><td class="anm">${esc(x.anm)}</td><td class="act">${act}</td></tr>`}
+  $('#regRows').innerHTML=html||'<tr><td colspan="8" class="small">Inga ritningar matchar.</td></tr>';
+  const all=r.ritningar.map(regRad);$('#regInfo').textContent=all.filter(x=>x.ritad).length+' ritade i NT Draw · '+all.filter(x=>x.nts).length+' kvar att rita om från NT System · '+all.filter(x=>x.res).length+' reserverade'}
+function closeRegister(){$('#reg').style.display='none'}
+async function newInSeries(fran){
+  if(isDirty&&!(await ask('Du har osparade ändringar. Börja en ny ritning ändå?','Ny ritning')))return;
+  const r=await NT.reserveNumber(fran);if(!r||!r.ok){toast(r&&r.error||'Kunde inte reservera ett nummer.',6000);return}
+  const d=newDoc();d.title.ritnr=r.nr;d.title.rev='A';d.id=r.id;beginChange();loadDoc(d);changed();markSaved();closeRegister();showTab('draw');fitView();setTool('draw');
+  toast(r.nr+' är reserverat åt dig. Numret är upptaget tills du släpper det i Innehållsförteckningen.',5000)}
+async function redrawNts(nr){const x=reg.data&&reg.data.ritningar.find(r=>r.nr===nr);const n=x&&x.ntSystem;if(!n)return;
+  if(isDirty&&!(await ask('Du har osparade ändringar. Börja rita om '+nr+' ändå?','Rita om')))return;
+  const d=newDoc();d.title.ritnr=n.nr;d.title.rev=n.rev||'A';d.title.benamning=n.benamning||'';d.id=nyttId();beginChange();loadDoc(d);changed();closeRegister();showTab('draw');fitView();setTool('draw');
+  toast('Rita om '+n.nr+'. Rev '+(n.rev||'A')+' motsvarar '+(n.ntVersion||'v1')+' i NT System – höj revisionen om profilen ändras.',6000)}
+async function openNr(nr){if(isDirty&&!(await ask('Du har osparade ändringar. Öppna '+nr+' ändå?','Öppna')))return;
+  const r=await NT.openByNr(nr);if(!r)return;if(r.error){toast(r.error,6000);return}
+  let d;try{d=JSON.parse(r.text)}catch(e){toast('Filen kunde inte läsas som en ritning.');return}
+  if(!validDoc(d)){toast('Filen kunde inte läsas som en ritning.');return}if(!versionOk(d))return;
+  beginChange();loadDoc(d);changed();markSaved();closeRegister();showTab(ui.tab);fitView();toast('Öppnad: '+r.name)}
+async function releaseNr(nr){if(!(await ask('Släppa '+nr+'? Numret blir ledigt igen.','Släpp')))return;
+  const r=await NT.releaseNumber(nr);if(!r||!r.ok){toast(r&&r.error||'Kunde inte släppa numret.',6000);return}
+  if(String(doc.title.ritnr||'').trim()===nr)toast(nr+' är släppt. Den öppna ritningen har kvar numret i ritningshuvudet – ändra det innan du sparar.',6000);else toast(nr+' är släppt.');await loadRegister()}
+/* Innehållsförteckning.pdf – A4 stående, en rad per ritning, grupperad per serie. */
+async function buildRegisterPdf(r){await loadLibs();const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4'});
+  const cols=[['Nr',12,30],['Benämning',42,70],['Dimension',112,26],['Rev',138,9],['Datum',147,20],['Status',167,33]];
+  const rows=r.ritningar.map(regRad);let y=0,page=0;
+  const cut=(t,w)=>{t=String(t||'');if(pdf.getTextWidth(t)<=w-1.5)return t;while(t.length&&pdf.getTextWidth(t+'…')>w-1.5)t=t.slice(0,-1);return t+'…'};
+  const head=()=>{if(page)pdf.addPage();page++;pdf.setFont('helvetica','bold');pdf.setFontSize(14);pdf.text('Innehållsförteckning – ritningar',12,16);
+    pdf.setFont('helvetica','normal');pdf.setFontSize(8.5);pdf.text('Norsjö Trä AB · utskriven '+today()+' · sida '+page,12,21.5);
+    if(page===1){pdf.text('Nästa lediga nummer: '+r.serier.map(s=>'R.'+s.fran+'-serien '+(s.nasta||'full')).join('   '),12,26);y=32}else y=27;
+    pdf.setFont('helvetica','bold');cols.forEach(c=>pdf.text(c[0],c[1],y));pdf.setDrawColor(150);pdf.line(12,y+1.5,200,y+1.5);y+=6;pdf.setFont('helvetica','normal')};
+  head();let grp;
+  for(const x of rows){if(y>284)head();
+    if(x.serie!==grp){grp=x.serie;const s=r.serier.find(s=>s.fran===grp);if(y>278)head();pdf.setFont('helvetica','bold');pdf.setFontSize(9.5);pdf.text(s?'R.'+s.fran+' – '+s.namn:'Utan serie',12,y+1);pdf.setFont('helvetica','normal');y+=6}
+    pdf.setFontSize(8.5);const v=[x.nr+(x.tidigare?' ('+x.tidigare+')':''),x.ben||x.profil,x.dim,x.rev,x.datum,x.st];
+    cols.forEach((c,i)=>pdf.text(cut(v[i],c[2]),c[1],y));pdf.setDrawColor(225);pdf.line(12,y+1.6,200,y+1.6);y+=5}
+  pdf.setProperties({title:'Innehållsförteckning – ritningar',creator:'NT Draw'});return pdf.output('arraybuffer')}
+async function regPdf(){const btn=$('#regPdf');btn.disabled=true;try{if(!reg.data)await loadRegister();if(!reg.data)return;
+  const r=await NT.saveRegisterPdf(await buildRegisterPdf(reg.data));toast(r&&r.ok?'Sparad: '+r.file:(r&&r.error||'Kunde inte spara PDF:en.'),5000)}
+  catch(e){console.error(e);toast('PDF:en kunde inte skapas ('+(e.message||e)+').',5000)}finally{btn.disabled=false}}
+// Efter varje sparad ritning uppdateras Innehållsförteckning.pdf i bakgrunden. Misslyckas det märks det bara som en kort notis.
+async function regPdfTyst(){try{const r=await NT.register();if(!r||!r.ok)return;reg.data=r;const s=await NT.saveRegisterPdf(await buildRegisterPdf(r));if(s&&!s.ok)console.warn(s.error)}catch(e){console.warn(e)}}
+if(NT&&NT.register){$('#regBtn').hidden=false;$('#regBtn').onclick=openRegister;$('#regClose').onclick=closeRegister;$('#regPdf').onclick=regPdf;$('#regFolder').onclick=()=>NT.showFolder('');
+  $('#reg').addEventListener('mousedown',e=>{if(e.target.id==='reg')closeRegister()});
+  $('#reg').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeRegister()});
+  $('#regSok').addEventListener('input',e=>{reg.sok=e.target.value;renderRegister()});
+  $('#regNts').onchange=e=>{reg.nts=e.target.checked;renderRegister()};
+  $('#regFilt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;reg.filt=b.dataset.f;document.querySelectorAll('#regFilt button').forEach(x=>x.classList.toggle('on',x===b));renderRegister()});
+  $('#reg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.ny)newInSeries(+t.dataset.ny);else if(t.dataset.open)openNr(t.dataset.open);else if(t.dataset.rel)releaseNr(t.dataset.rel);else if(t.dataset.redraw)redrawNts(t.dataset.redraw)})}
 /* utkast */
 function getDrafts(){try{return JSON.parse(store.get('ntrit.drafts')||'[]')}catch(e){return []}}
 function renderDrafts(){const d=getDrafts();$('#drafts').innerHTML=d.length?d.map((x,i)=>`<li><span title="${esc(x.name)}">${esc(x.name)}<br><small>${esc(x.saved)}</small></span><button class="btn" data-o="${i}">Öppna</button><button class="x" data-d="${i}" title="Ta bort">×</button></li>`).join(''):'<li class="small">Inga sparade utkast.</li>'}
