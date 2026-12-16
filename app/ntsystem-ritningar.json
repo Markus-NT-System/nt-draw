@@ -1,0 +1,703 @@
+{
+ "beskrivning": "Ritningar som finns i NT System (kopierade 2026-12-16). Numren är upptagna i NT Draw. Version vN i NT System motsvarar rev A, B, C … (v1 = A).",
+ "ritningar": [
+  {
+   "nr": "R.100",
+   "benamning": "17x120 Spårpanel, 7mm spår",
+   "profil": "Maxmoduler",
+   "dimension": "17x120",
+   "kutter": "8 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.101",
+   "benamning": "Dubbelfasspont VB:2329/2328",
+   "profil": "VB 2329, 2328",
+   "dimension": "22x120/145",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.102",
+   "benamning": "Kalix Panel",
+   "dimension": "21x149",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.103",
+   "benamning": "Sorsele",
+   "profil": "Sorsele Panel",
+   "dimension": "21x116",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.104",
+   "benamning": "Golvträ 21x95",
+   "dimension": "21x95",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.105",
+   "benamning": "Råspont 21x95/120",
+   "profil": "Råspont",
+   "dimension": "21x95",
+   "kutter": "7 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-09-25",
+   "anm": "Flera bredder i benämningen, bara en som dimension."
+  },
+  {
+   "nr": "R.106",
+   "benamning": "Råplan 21x95/120/145/170",
+   "profil": "Råplan",
+   "dimension": "21x95",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Flera bredder i benämningen, bara en som dimension."
+  },
+  {
+   "nr": "R.107",
+   "benamning": "Råspontsinnertak 20x120",
+   "profil": "Råspontsinnertak",
+   "dimension": "20x120",
+   "kutter": "8 kuttrar",
+   "rev": "D",
+   "ntVersion": "v4",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.108",
+   "benamning": "Frank-Panelen 21x145 Spårpanel",
+   "profil": "Frank-Panelen",
+   "dimension": "21x145",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.109",
+   "benamning": "Z-Panel spår 45mm 21x145 (STANDARD)",
+   "profil": "Z-Panel spår 50mm 21x145",
+   "dimension": "21x145",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Profilnamnet säger spår 50 mm, benämningen 45 mm."
+  },
+  {
+   "nr": "R.110",
+   "benamning": "Z-Panel spår 17mm 21x95/120/145 (FUNKIS)",
+   "profil": "Z-Panel spår 17mm 21x145",
+   "dimension": "21x95",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Flera bredder i benämningen, bara en som dimension. Samma profilnamn som R.112."
+  },
+  {
+   "nr": "R.111",
+   "benamning": "17mm Spontad Ytterpanel \"VB2315\"",
+   "profil": "17mm Spontad \"VB 2315\"",
+   "dimension": "17x120",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.112",
+   "benamning": "Z-Panel spår 22mm 21x145",
+   "profil": "Z-Panel spår 17mm 21x145",
+   "dimension": "21x145",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Profilnamnet säger spår 17 mm, benämningen 22 mm. Samma profilnamn som R.110."
+  },
+  {
+   "nr": "R.113",
+   "benamning": "170mm Dubbelfasspont",
+   "profil": "170mm dubbelfasspont",
+   "dimension": "21x170",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.114",
+   "benamning": "12x120 Innerpanel, 7mm spår",
+   "profil": "15x120 Innerpanel",
+   "dimension": "12x120",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Profilnamnet säger 15x120, dimensionen 12x120. Möjlig dubblett av R.120."
+  },
+  {
+   "nr": "R.115",
+   "benamning": "17x120 Spårpanel, OBS 10mm spår mellan",
+   "profil": "17x120 Panel 10mm spår",
+   "dimension": "17x120",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.116",
+   "benamning": "Z-Panel spont 30mm 21x120",
+   "dimension": "21x120",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.117",
+   "benamning": "Z-Panel 15mm 21x145 (Stenvalls - Ingen glipa)",
+   "profil": "Z-Panel 15mm 21x145",
+   "dimension": "21x145",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.118",
+   "benamning": "Klädselbräda/Panelbräda 21x95/120/145/170/195",
+   "profil": "Panelbräda 21x95-195",
+   "dimension": "21x95",
+   "kutter": "4 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Flera bredder i benämningen, bara en som dimension."
+  },
+  {
+   "nr": "R.119",
+   "benamning": "Ytterpanel VB2020/VB2021",
+   "profil": "Panel VB2020VB2021",
+   "dimension": "",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Dimension saknas i NT System."
+  },
+  {
+   "nr": "R.120",
+   "benamning": "12x120 Innerpanel",
+   "dimension": "12x120",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Möjlig dubblett av R.114."
+  },
+  {
+   "nr": "R.121",
+   "benamning": "Lövånger FUNKIS Panel 28x166",
+   "profil": "Lövånger Funkispanel 28x166",
+   "dimension": "28x166",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.122",
+   "benamning": "Lövånger STANDARD Panel 28x166",
+   "profil": "Lövånger Standard 28x166",
+   "dimension": "28x166",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.123",
+   "benamning": "Dubbelsidig Bullerplank 45x120",
+   "profil": "45x120 Bullerplank",
+   "dimension": "45x120",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.124",
+   "benamning": "Lövånger Salningslist 22x33",
+   "dimension": "22x33",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.125",
+   "benamning": "22x120 VB2015",
+   "dimension": "22x120",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.126",
+   "benamning": "Z-Panel Dobbelfals Rett 19x98",
+   "profil": "19x98 Z-Panel Norge",
+   "dimension": "19x98",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.127",
+   "benamning": "Ytterpanel VB2026/2027",
+   "profil": "22x120 VB2026",
+   "dimension": "22x120",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.128",
+   "benamning": "Lockläkt 22x45 VB2319",
+   "profil": "22x45 Lockläkt",
+   "dimension": "22x45",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.129",
+   "benamning": "Lövånger FUNKIS Panel 28x95",
+   "profil": "Lövånger Funkispanel 28x95",
+   "dimension": "28x95",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.130",
+   "benamning": "Vindskiva 22x172",
+   "profil": "22x172 Vindskiva",
+   "dimension": "22x172",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.131",
+   "benamning": "Vindskiva 22x198",
+   "profil": "22x198 Vindskiva",
+   "dimension": "22x198",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.132",
+   "benamning": "22x145 VB2027",
+   "dimension": "22x145",
+   "kutter": "5 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.133",
+   "benamning": "Lockläkt 34x45",
+   "profil": "34x45 Lockläkt",
+   "dimension": "34x45",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.134",
+   "benamning": "Undergolv Spont+not 45x120",
+   "profil": "45x120 Undergolv",
+   "dimension": "45x120",
+   "kutter": "4 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.135",
+   "benamning": "Stenvalls 22x95 Formvirke Falsad Ändspont",
+   "dimension": "22x95",
+   "kutter": "5 kuttrar",
+   "rev": "D",
+   "ntVersion": "v4",
+   "datum": "2026-10-19",
+   "anm": "Profilnamn saknas i NT System."
+  },
+  {
+   "nr": "R.136",
+   "benamning": "Stenvalls 28x165 Falsad Enkelfas",
+   "dimension": "28x165",
+   "kutter": "7 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-10-28",
+   "anm": "Profilnamn saknas i NT System."
+  },
+  {
+   "nr": "R.137",
+   "benamning": "22x145 Enkelfasspont",
+   "dimension": "",
+   "kutter": "6 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-11-18",
+   "anm": "Dimension saknas i NT System. Profilnamn saknas i NT System."
+  },
+  {
+   "nr": "R.138",
+   "tidigareNr": "R.125a",
+   "benamning": "22x95",
+   "profil": "22x95 VB2015 (2)",
+   "dimension": "22x95",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Bytt nummer från R.125a (bokstav/namn i stället för nummer)."
+  },
+  {
+   "nr": "R.139",
+   "tidigareNr": "R.125b",
+   "benamning": "22x145 VB2016",
+   "dimension": "22x145",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Bytt nummer från R.125b (bokstav/namn i stället för nummer)."
+  },
+  {
+   "nr": "R.140",
+   "tidigareNr": "R.Panel",
+   "benamning": "Rekab 22x120 Panel",
+   "profil": "Panel",
+   "dimension": "22x120",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Bytt nummer från R.Panel (bokstav/namn i stället för nummer)."
+  },
+  {
+   "nr": "R.141",
+   "tidigareNr": "R.Panel2",
+   "benamning": "Rekab 22x170 Panel",
+   "profil": "Panel 2",
+   "dimension": "22x170",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Bytt nummer från R.Panel2 (bokstav/namn i stället för nummer)."
+  },
+  {
+   "nr": "R.200",
+   "benamning": "Hustimmer 45mm",
+   "profil": "Hustimmer 45",
+   "dimension": "45x145",
+   "kutter": "8 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-09-29"
+  },
+  {
+   "nr": "R.201",
+   "benamning": "Hustimmer 34mm",
+   "profil": "Hustimmer 34",
+   "dimension": "34x145",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.202",
+   "benamning": "Hustimmer 57mm",
+   "profil": "Hustimmer 57",
+   "dimension": "57x145",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.203",
+   "benamning": "Byggreglar \"45mm\"",
+   "profil": "Byggreglar 45mm",
+   "dimension": "",
+   "kutter": "8 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-10-08",
+   "anm": "Dimension saknas i NT System."
+  },
+  {
+   "nr": "R.204",
+   "benamning": "Byggreglar \"34mm\"",
+   "profil": "Byggreglar 34mm",
+   "dimension": "",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Dimension saknas i NT System."
+  },
+  {
+   "nr": "R.205",
+   "benamning": "Byggreglar \"36mm\"",
+   "profil": "Byggreglar 36mm",
+   "dimension": "",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Dimension saknas i NT System."
+  },
+  {
+   "nr": "R.206",
+   "benamning": "IVAR 32x44",
+   "profil": "IVAR",
+   "dimension": "32x44",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.207",
+   "benamning": "IVAR 32x44 \"SVART Enkelbit\"",
+   "profil": "IVAR Svart",
+   "dimension": "32x44",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.208",
+   "benamning": "Neiden 18x68",
+   "profil": "Neiden",
+   "dimension": "18x68",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.209",
+   "benamning": "Bärlist Stenvalls 28x28",
+   "profil": "Bärlist Stenvalls",
+   "dimension": "28x28",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.210",
+   "benamning": "Sängben Stenvalls 44x44",
+   "profil": "Sängben Stenvalls",
+   "dimension": "44x44",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.211",
+   "benamning": "AVOTI 40x48",
+   "profil": "AVOTI",
+   "dimension": "40x48",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.212",
+   "benamning": "Spikläkt 17mm",
+   "profil": "Spikläkt",
+   "dimension": "",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Dimension saknas i NT System."
+  },
+  {
+   "nr": "R.213",
+   "benamning": "Extena 46mm",
+   "dimension": "46x96",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-10-05"
+  },
+  {
+   "nr": "R.214",
+   "benamning": "Extena 21mm",
+   "dimension": "21x96",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-10-05"
+  },
+  {
+   "nr": "R.215",
+   "benamning": "Stenvalls England 24x80/105",
+   "profil": "Stenvalls England",
+   "dimension": "24x80",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.216",
+   "benamning": "Timber2 34x93",
+   "dimension": "34x93",
+   "kutter": "8 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-10-05"
+  },
+  {
+   "nr": "R.217",
+   "benamning": "Timber2 34x109",
+   "dimension": "34x109",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.218",
+   "benamning": "16x45 Stenvalls \"Dövade kanter\"",
+   "profil": "16x45 Stenvalls",
+   "dimension": "16x45",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.219",
+   "benamning": "Byggreglar \"28mm\"",
+   "profil": "Byggreglar 28mm",
+   "dimension": "",
+   "kutter": "6 kuttrar",
+   "rev": "B",
+   "ntVersion": "v2",
+   "datum": "2026-10-09",
+   "anm": "Dimension saknas i NT System."
+  },
+  {
+   "nr": "R.220",
+   "benamning": "19x49 Niermann Tyskland",
+   "profil": "19x49 Tyskland",
+   "dimension": "19x49",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.221",
+   "benamning": "Byggregel med fasning 1x1 mm",
+   "profil": "Byggregel Fas 1x1mm",
+   "dimension": "1x1",
+   "kutter": "6 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Dimensionen \"1x1\" är fasen, inte virkets mått."
+  },
+  {
+   "nr": "R.222",
+   "benamning": "Sängsida 25x110",
+   "profil": "LSE Sängsida 25x110",
+   "dimension": "25x110",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.223",
+   "benamning": "Byggreglar 16x45",
+   "profil": "16x45 Bard",
+   "dimension": "16x45",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.224",
+   "benamning": "69x69 Decor",
+   "dimension": "69x69",
+   "kutter": "7 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25"
+  },
+  {
+   "nr": "R.225",
+   "benamning": "AVOTI Sängsida 22x120",
+   "profil": "Avoti Sängsida22x110",
+   "dimension": "22x120",
+   "kutter": "8 kuttrar",
+   "rev": "A",
+   "ntVersion": "v1",
+   "datum": "2026-09-25",
+   "anm": "Profilnamnet säger 22x110, benämningen 22x120."
+  },
+  {
+   "nr": "R.300",
+   "tidigareNr": "R.RIBB",
+   "benamning": "RIBB",
+   "dimension": "",
+   "anm": "Bytt nummer från R.RIBB (bokstav/namn i stället för nummer). Uppgifterna saknas – raden var avklippt i kopian från NT System."
+  }
+ ]
+}
