@@ -16,7 +16,7 @@ const { safeStorage } = require('electron');
 
 // NT Systems databas. Den publika nyckeln (anon) är inte hemlig: den finns i NT Systems webbapp och ger inga rättigheter utan inloggning.
 const NT_URL = 'https://ttyrgjjlvldcunaglket.supabase.co';
-const NT_ANON_KEY = ''; // TODO: fyll i den publika anon-nyckeln från NT System innan bygget.
+const NT_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0eXJnampsdmxkY3VuYWdsa2V0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAwNzY3ODMsImV4cCI6MjA3NTY1Mjc4M30.fbSGoYJw20RTDmj1KZ_GVi6HtW0_5-nCuJZ5Mx3Azd0';
 const BUCKET = 'planer-drawings';
 
 function createNtSystem({ readSettings, writeSettings }) {
@@ -69,7 +69,8 @@ function createNtSystem({ readSettings, writeSettings }) {
   async function fel(r) {
     const j = await r.json().catch(() => ({}));
     const msg = j.message || j.error || j.msg || ('HTTP ' + r.status);
-    if (j.code === '42501' || r.status === 401 || r.status === 403) return new Error('NT System nekade: ' + msg + ' (bara admin får publicera ritningar).');
+    if (j.code === '42501' || r.status === 401) return new Error('NT System nekade: bara admin får publicera ritningar (' + msg + ').');
+    if (/already exists/i.test(msg)) return new Error('Filen finns redan i NT System. Någon har troligen publicerat samtidigt. Försök igen.');
     return new Error(msg);
   }
 

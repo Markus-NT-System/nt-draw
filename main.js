@@ -433,7 +433,11 @@ ipcMain.handle('nt-sys-prepare', svar(async ({ nr, rev }) => {
   const f = await ntSystem.prepare(nr);
   const tidigare = tidigareNr(nr);
   if (!f.finns && tidigare) throw new Error(nr + ' hette tidigare ' + tidigare + ' i NT System. Byt först nummer där (Ritningsbank → ritningen → Byt nummer eller profil → ' + nr + '), annars blir det två ritningar.');
-  return { f, sparad: { id: s.id, benamning: s.benamning, dimension: s.dimension } };
+  // Tom benämning eller dimension i NT Draw lämnar NT Systems värde orört (så gör databasen), så dialogen visar ingen ändring då.
+  const finns = !!f.finns;
+  return { f, sparad: { id: s.id,
+    benamning: s.benamning || (finns ? (f.benamning || '') : ''),
+    dimension: s.dimension || (finns ? (f.dimension || '') : '') } };
 }));
 
 ipcMain.handle('nt-sys-publish', svar(async ({ nr, rev, profil, kommentar, forslag, expectedVersion, png }) => {
