@@ -88,6 +88,22 @@ table.segs tr.sel:hover td{background:var(--acc2)}
 #modal{position:fixed;inset:0;background:rgba(20,24,30,.35);display:none;align-items:center;justify-content:center;z-index:20}
 #modal .box{background:#fff;border-radius:10px;padding:18px;width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #modal .box p{margin:0 0 14px}
+/* Publicera till NT System */
+#pub{position:fixed;inset:0;background:rgba(20,24,30,.35);display:none;align-items:center;justify-content:center;z-index:18}
+#pub .pbox{background:#fff;border-radius:10px;padding:18px;width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#pub h3{margin:0 0 10px;font-size:15px}
+#pub label.f{display:block;margin:8px 0 2px;font-size:12px;color:var(--mut)}
+#pub input[type=text],#pub input[type=email],#pub input[type=password],#pub textarea{width:100%;box-sizing:border-box}
+#pub textarea{min-height:54px;resize:vertical}
+#pub .sum{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}
+#pub .sum b{font-size:14px}
+#pub .chg{margin:4px 0;font-size:13px}
+#pub .warn{background:#fff6e5;border:1px solid #f0d49a;border-radius:8px;padding:6px 10px;margin:8px 0;font-size:13px}
+#pub .stop{background:#fdecea;border:1px solid #f1b5ae;border-radius:8px;padding:6px 10px;margin:8px 0;font-size:13px}
+#pub .fl{list-style:none;margin:4px 0;padding:0;max-height:160px;overflow:auto}
+#pub .fl li{padding:4px 0;border-bottom:1px solid #f0ede7;font-size:13px}
+#pub .fl small{color:var(--mut)}
+#pub .knappar{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .drafts{list-style:none;margin:6px 0 0;padding:0}
 .drafts li{display:flex;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid #f0ede7}
 .drafts li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -129,6 +145,7 @@ table.segs tr.sel:hover td{background:var(--acc2)}
   <button class="btn pri" id="saveDrawing" title="Sparar PDF och JSON i ritningens mapp (Ctrl+S)" hidden>Spara ritning</button>
   <button class="btn" id="openDrawing" title="Öppnar en sparad ritning för redigering (Ctrl+O)" hidden>Öppna ritning</button>
   <button class="btn" id="regBtn" title="Alla ritningsnummer och nästa lediga nummer per serie (Ctrl+I)" hidden>Innehållsförteckning</button>
+  <button class="btn" id="pubBtn" title="Publicerar den sparade revisionen i NT Systems Ritningsbank (Ctrl+Shift+P)" hidden>Publicera till NT System</button>
   <button class="btn pri" id="expPdf">Spara PDF</button>
   <button class="btn" id="expSvg">SVG</button>
   <button class="btn" id="expPng" title="Ritningsbladet som bild (300 dpi)">PNG</button>
@@ -276,6 +293,23 @@ table.segs tr.sel:hover td{background:var(--acc2)}
   <div class="rbody"><table><thead><tr><th>Nr</th><th>Benämning</th><th>Dimension</th><th>Rev</th><th>Datum</th><th>Status</th><th>Anmärkning</th><th></th></tr></thead><tbody id="regRows"></tbody></table></div>
   <div class="rfoot"><span class="small" id="regInfo"></span><div class="sp"></div>
     <button class="btn" id="regFolder">Visa ritningsmappen</button><button class="btn" id="regPdf">Spara Innehållsförteckning.pdf</button><button class="btn pri" id="regClose">Stäng</button></div>
+</div></div>
+<div id="pub"><div class="pbox">
+  <div id="pubLogin" hidden>
+    <h3>Logga in i NT System</h3>
+    <p class="small">Samma konto som i NT System. Bara admin kan publicera ritningar. Lösenordet sparas inte.</p>
+    <label class="f" for="pubEmail">E-post</label><input type="email" id="pubEmail" autocomplete="username">
+    <label class="f" for="pubPass">Lösenord</label><input type="password" id="pubPass" autocomplete="current-password">
+    <div class="knappar"><button class="btn" id="pubLoginNo">Avbryt</button><button class="btn pri" id="pubLoginYes">Logga in</button></div>
+  </div>
+  <div id="pubConf" hidden>
+    <h3>Publicera till NT System</h3>
+    <div id="pubInfo"></div>
+    <div id="pubProfilRad" hidden><label class="f" for="pubProfil">Profilnamn i NT System (kolumnen Profil)</label><input type="text" id="pubProfil"></div>
+    <div id="pubForslagRad" hidden><label class="f">Öppna ändringsförslag – bocka i dem som den här revisionen löser</label><ul class="fl" id="pubForslag"></ul></div>
+    <label class="f" for="pubKommentar">Ändringsnotering (syns i versionsfliken i NT System)</label><textarea id="pubKommentar"></textarea>
+    <div class="knappar"><span class="small" id="pubKonto" style="margin-right:auto;align-self:center"></span><button class="btn" id="pubNo">Avbryt</button><button class="btn pri" id="pubYes">Publicera</button></div>
+  </div>
 </div></div>
 <div id="modal"><div class="box"><p id="mText"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">Avbryt</button><button class="btn pri" id="mYes">OK</button></div></div></div>
 <div id="toast"></div>
@@ -1242,14 +1276,17 @@ async function exportPDF(){
   finally{btn.disabled=false;btn.textContent='Spara PDF'}}
 $('#expPdf').onclick=exportPDF;
 $('#expSvg').onclick=()=>{renderSheet();const x='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString($('#sheet'));saveFile(fileBase()+'.svg',x,'image/svg+xml')};
-async function exportPNG(){if(doc.pts.length<2){toast('Rita en profil först.');return}
-  renderSheet();const DPI=300,W=Math.round(297/25.4*DPI),H=Math.round(210/25.4*DPI);
+// Ritningsbladet som PNG (300 dpi). Används av PNG-exporten och som förhandsbild i NT System.
+async function sheetPng(){renderSheet();const DPI=300,W=Math.round(297/25.4*DPI),H=Math.round(210/25.4*DPI);
   const el=$('#sheet').cloneNode(true);el.setAttribute('width',W);el.setAttribute('height',H);el.setAttribute('xmlns','http://www.w3.org/2000/svg');
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(el)],{type:'image/svg+xml'}));
   try{const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(new Error('bilden kunde inte ritas'));img.src=url});
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0,W,H);
-    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw new Error('tom bild');await saveFile(fileBase()+'.png',blob,'image/png')}
-  catch(e){console.error(e);toast('PNG kunde inte skapas ('+(e.message||e)+').',5000)}finally{URL.revokeObjectURL(url)}}
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw new Error('tom bild');return blob}
+  finally{URL.revokeObjectURL(url)}}
+async function exportPNG(){if(doc.pts.length<2){toast('Rita en profil först.');return}
+  try{await saveFile(fileBase()+'.png',await sheetPng(),'image/png')}
+  catch(e){console.error(e);toast('PNG kunde inte skapas ('+(e.message||e)+').',5000)}}
 $('#expPng').onclick=exportPNG;
 $('#expJson').onclick=()=>saveFile(fileBase()+'.json',JSON.stringify(doc,null,2),'application/json');
 $('#impJson').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1276,7 +1313,7 @@ async function openDrawing(){
   if(!validDoc(d)){toast('Filen kunde inte läsas som en ritning.');return}if(!versionOk(d))return;
   beginChange();loadDoc(d);changed();markSaved();showTab(ui.tab);fitView();toast('Öppnad: '+r.name)}
 if(NT){$('#saveDrawing').hidden=false;$('#openDrawing').hidden=false;$('#saveDrawing').onclick=saveDrawing;$('#openDrawing').onclick=openDrawing;
-  NT.onMenu(cmd=>{if(cmd==='save')saveDrawing();else if(cmd==='open')openDrawing();else if(cmd==='register')openRegister()})}
+  NT.onMenu(cmd=>{if(cmd==='save')saveDrawing();else if(cmd==='open')openDrawing();else if(cmd==='register')openRegister();else if(cmd==='publish')publishDrawing()})}
 /* ===================== Innehållsförteckning =====================
    Bygger på ritningsmappen (en mapp per nummer) plus ritningarna som bara finns i NT System.
    Serier: R.100 paneler/golv/vindskivor/lockläkt, R.200 hustimmer/reglar/lister, R.300 special. Produkttypen avgör serien, inte kunden. */
@@ -1364,6 +1401,67 @@ $('#newDoc').onclick=async()=>{if(doc.pts.length&&!(await ask('Börja en ny ritn
 (function init(){let d=null;try{d=JSON.parse(store.get('ntrit.current')||'null')}catch(e){}
   loadDoc(validDoc(d)&&d.pts.length?d:demoDoc());setTool(doc.pts.length?'select':'draw');renderDrafts();
   requestAnimationFrame(()=>{fitView();renderAll()})})();
+
+/* ===================== Publicera till NT System =====================
+   Publicerar den SPARADE revisionen (PDF och JSON läses från ritningsmappen av programmet) som ny version i NT Systems Ritningsbank.
+   Benämning och dimension följer med från NT Draw. Kuttrar, schims och övrigt ändras bara i NT System och rörs inte här.
+   Bara R.100–R.399 visas i NT System, så bara de kan publiceras. */
+const NTS=window.ntDesktop&&window.ntDesktop.sysPublish?window.ntDesktop:null;
+const pub={f:null,sparad:null,nr:'',rev:''};
+function pubVisa(vy){$('#pub').style.display=vy?'flex':'none';$('#pubLogin').hidden=vy!=='login';$('#pubConf').hidden=vy!=='conf'}
+function pubLogin(){return new Promise(res=>{pubVisa('login');$('#pubPass').value='';setTimeout(()=>($('#pubEmail').value?$('#pubPass'):$('#pubEmail')).focus(),0);
+  const klar=v=>{$('#pubLoginYes').onclick=$('#pubLoginNo').onclick=null;res(v)};
+  $('#pubLoginNo').onclick=()=>{pubVisa(null);klar(false)};
+  $('#pubLoginYes').onclick=async()=>{const b=$('#pubLoginYes');b.disabled=true;b.textContent='Loggar in…';
+    try{const r=await NTS.sysLogin($('#pubEmail').value,$('#pubPass').value);$('#pubPass').value='';if(r&&r.ok){klar(true)}else toast(r&&r.error||'Inloggningen misslyckades.',5000)}
+    finally{b.disabled=false;b.textContent='Logga in'}}})}
+async function pubForbered(){for(let forsok=0;forsok<2;forsok++){const r=await NTS.sysPrepare(pub.nr,pub.rev);
+    if(r&&r.ok)return r;if(r&&r.needLogin&&forsok===0){if(!(await pubLogin()))return null;continue}
+    pubVisa(null);toast(r&&r.error||'Kunde inte nå NT System.',7000);return null}return null}
+async function publishDrawing(){
+  if(!NTS)return;if(doc.pts.length<2){toast('Rita en profil först.');return}
+  const t=doc.title,nr=String(t.ritnr||'').trim(),rev=String(t.rev||'').trim();
+  if(!nr||!rev){toast('Fyll i ritningsnummer och revision och spara ritningen först.',5000);return}
+  if(!regSerie(nr)){toast('Bara ritningar i serierna R.100–R.399 visas i NT System. '+nr+' går inte att publicera.',6000);return}
+  if(isDirty){toast('Spara ritningen först (Ctrl+S). Det är den sparade revisionen som publiceras.',6000);return}
+  const st=await NTS.sysStatus();if(!st.configured){toast('Kopplingen till NT System är inte inställd i den här versionen av NT Draw.',6000);return}
+  pub.nr=nr;pub.rev=rev;
+  if(!st.loggedIn&&!(await pubLogin()))return;
+  const r=await pubForbered();if(!r)return;pub.f=r.f;pub.sparad=r.sparad;visaPubConf(st)}
+function visaPubConf(){const f=pub.f,s=pub.sparad,h=[];let stopp='';
+  if(f.archived)stopp='Ritningen är arkiverad i NT System. Återställ den i Ritningsbanken först.';
+  else if(f.ntdraw_id&&s.id&&f.ntdraw_id!==s.id)stopp=f.drawing_number+' i NT System publicerades från en annan ritning i NT Draw. Kontrollera numret innan du publicerar.';
+  else if(f.ntdraw_id&&f.ntdraw_id===s.id&&String(f.senaste_ntdraw_rev||'').toLowerCase()===pub.rev.toLowerCase())stopp='Rev '+pub.rev+' är redan publicerad (v'+f.current_version+'). Höj revisionen i ritningshuvudet, spara och publicera igen.';
+  if(f.finns){h.push('<div class="sum"><b>'+esc(f.drawing_number)+'</b> '+esc(f.name||'')+'<br>Rev '+esc(pub.rev)+' blir <b>v'+f.nasta_version+'</b> i NT System (nu v'+f.current_version+(f.senaste_ntdraw_rev?', NT Draw rev '+esc(f.senaste_ntdraw_rev):'')+').</div>');
+    if(f.drawing_number.toLowerCase()!==pub.nr.toLowerCase())h.push('<div class="warn">'+esc(pub.nr)+' heter '+esc(f.drawing_number)+' i NT System. Versionen hamnar på '+esc(f.drawing_number)+'.</div>');
+    const chg=[];if((f.benamning||'')!==s.benamning)chg.push('Benämning: '+esc(f.benamning||'–')+' → <b>'+esc(s.benamning||'–')+'</b>');
+    if((f.dimension||'')!==s.dimension)chg.push('Dimension: '+esc(f.dimension||'–')+' → <b>'+esc(s.dimension||'–')+'</b>');
+    if(chg.length)h.push('<div class="chg">Ändras i NT System:<br>'+chg.join('<br>')+'</div>');
+  }else h.push('<div class="sum"><b>'+esc(pub.nr)+'</b> finns inte i NT System. Den skapas som ny ritning med rev '+esc(pub.rev)+' som <b>v1</b>.</div>');
+  if(doc.kutter&&doc.kutter.show)h.push('<div class="warn">Ritningsbladet visar kutterbestyckning. I NT System gäller kuttrarna och schimsen som står i NT System, och de kan ändras där utan att PDF:en ändras.</div>');
+  h.push('<div class="small">Kuttrar, schims och övrigt i NT System ändras inte av publiceringen.</div>');
+  if(stopp)h.push('<div class="stop">'+esc(stopp)+'</div>');
+  $('#pubInfo').innerHTML=h.join('');
+  $('#pubProfilRad').hidden=!!f.finns;if(!f.finns)$('#pubProfil').value=s.benamning||'';
+  const fl=Array.isArray(f.forslag)?f.forslag:[];$('#pubForslagRad').hidden=!fl.length;
+  $('#pubForslag').innerHTML=fl.map(x=>'<li><label class="chk"><input type="checkbox" value="'+esc(x.id)+'"> <span>'+esc(x.text)+'<br><small>'+esc(x.created_by_name||'')+' · '+esc(String(x.created_at||'').slice(0,10))+'</small></span></label></li>').join('');
+  $('#pubKommentar').value='';$('#pubKonto').textContent='';NTS.sysStatus().then(x=>{$('#pubKonto').textContent=x.email?('Inloggad: '+x.email):''});
+  $('#pubYes').disabled=!!stopp;pubVisa('conf');
+  $('#pubNo').onclick=()=>pubVisa(null);
+  $('#pubYes').onclick=pubKor}
+async function pubKor(){const f=pub.f,b=$('#pubYes');
+  if(!f.finns&&!$('#pubProfil').value.trim()){toast('Fyll i profilnamnet.');$('#pubProfil').focus();return}
+  b.disabled=true;b.textContent='Publicerar…';
+  try{const png=await (await sheetPng()).arrayBuffer();
+    const forslag=[...$('#pubForslag').querySelectorAll('input:checked')].map(x=>x.value);
+    const r=await NTS.sysPublish({nr:pub.nr,rev:pub.rev,profil:f.finns?null:$('#pubProfil').value.trim(),kommentar:$('#pubKommentar').value.trim(),forslag,expectedVersion:f.nasta_version,png});
+    if(r&&r.ok){pubVisa(null);const x=r.resultat||{};toast('Publicerad i NT System: '+(x.drawing_number||pub.nr)+' v'+(x.version_number||f.nasta_version)+'.',6000)}
+    else if(r&&r.needLogin){if(await pubLogin()){pubVisa('conf');toast('Inloggad. Tryck Publicera igen.')}}
+    else toast(r&&r.error||'Publiceringen misslyckades.',8000)}
+  catch(e){console.error(e);toast('Publiceringen misslyckades ('+(e.message||e)+').',8000)}
+  finally{b.disabled=false;b.textContent='Publicera'}}
+if(NTS){$('#pubBtn').hidden=false;$('#pubBtn').onclick=publishDrawing;
+  $('#pub').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')pubVisa(null);if(e.key==='Enter'&&!$('#pubLogin').hidden)$('#pubLoginYes').click()})}
 </script>
 </body>
 </html>
