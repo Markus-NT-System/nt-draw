@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { autoUpdater } = require('electron-updater');
+const { createNtSystem } = require('./ntsystem');
 
 let win = null;
 let dirty = false; // osparade ändringar i ritningen (rapporteras av verktyget)
@@ -79,6 +80,9 @@ function setupMenu() {
       { label: 'Öppna ritning…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
       { label: 'Spara ritning', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
       { label: 'Innehållsförteckning…', accelerator: 'CmdOrCtrl+I', click: () => send('register') },
+      { type: 'separator' },
+      { label: 'Publicera till NT System…', accelerator: 'CmdOrCtrl+Shift+P', click: () => send('publish') },
+      { label: 'Logga ut från NT System', click: async () => { await ntSystem.logout(); dialog.showMessageBox(win, { type: 'info', title: 'NT System', message: 'Du är utloggad från NT System.' }); } },
       { type: 'separator' },
       { label: 'Välj ritningsmapp…', click: () => chooseRoot() },
       { label: 'Visa ritningsmappen', click: () => { const r = getRoot(); if (r) shell.openPath(r); } },
@@ -395,3 +399,50 @@ ipcMain.handle('nt-show-folder', async (e, { nr }) => {
   const dir = nr ? path.join(root, safeName(nr)) : root;
   shell.openPath(fs.existsSync(dir) ? dir : root);
 });
+
+/* ===== Publicera till NT System =====
+   Det som publiceras är alltid den sparade revisionen: PDF och JSON läses från ritningsmappen (samma filer som i SharePoint),
+   inte från det som råkar vara på skärmen. Verktyget skickar bara med PNG-bilden av ritningsbladet och användarens val. */
+const ntSystem = createNtSystem({ readSettings, writeSettings });
+
+// Omnumrerade ritningar (t.ex. R.125a → R.138). De måste ha bytt nummer i NT System innan de publiceras, annars blir det en dubblett.
+function tidigareNr(nr) {
+  const r = ntSystemRitningar().find(x => String(x.nr).toLowerCase() === String(nr).toLowerCase());
+  return r && r.tidigareNr ? r.tidigareNr : null;
+}
+
+function lasSparadRevision(nr, rev) {
+  const root = getRoot(); if (!root) return { error: 'Ritningsmappen finns inte på den här datorn.' };
+  const n = safeName(nr), base = path.join(root, n, n + '_rev-' + safeName(rev));
+  if (!fs.existsSync(base + '.json') || !fs.existsSync(base + '.pdf')) return { error: 'Ritning ' + nr + ' rev ' + rev + ' är inte sparad. Spara först (Ctrl+S).' };
+  const json = fs.readFileSync(base + '.json'), pdf = fs.readFileSync(base + '.pdf');
+  let d; try { d = JSON.parse(json.toString('utf8')); } catch (e) { return { error: 'Den sparade JSON-filen går inte att läsa.' }; }
+  const t = d.title || {};
+  if (String(t.ritnr || '').trim().toLowerCase() !== String(nr).trim().toLowerCase()) return { error: 'Den sparade filen har ett annat ritningsnummer (' + t.ritnr + ').' };
+  return { json, pdf, id: d.id || null, benamning: String(t.benamning || '').trim(), dimension: dimensionAv(d) };
+}
+
+const svar = (fn) => async (e, a) => { try { return { ok: true, ...(await fn(a || {})) }; } catch (err) { return { ok: false, needLogin: !!err.needLogin, error: String(err && err.message || err) }; } };
+
+ipcMain.handle('nt-sys-status', async () => ntSystem.status());
+ipcMain.handle('nt-sys-login', svar(async ({ email, password }) => ntSystem.login(email, password)));
+ipcMain.handle('nt-sys-logout', svar(async () => { await ntSystem.logout(); return {}; }));
+
+ipcMain.handle('nt-sys-prepare', svar(async ({ nr, rev }) => {
+  const s = lasSparadRevision(nr, rev); if (s.error) throw new Error(s.error);
+  const f = await ntSystem.prepare(nr);
+  const tidigare = tidigareNr(nr);
+  if (!f.finns && tidigare) throw new Error(nr + ' hette tidigare ' + tidigare + ' i NT System. Byt först nummer där (Ritningsbank → ritningen → Byt nummer eller profil → ' + nr + '), annars blir det två ritningar.');
+  return { f, sparad: { id: s.id, benamning: s.benamning, dimension: s.dimension } };
+}));
+
+ipcMain.handle('nt-sys-publish', svar(async ({ nr, rev, profil, kommentar, forslag, expectedVersion, png }) => {
+  const s = lasSparadRevision(nr, rev); if (s.error) throw new Error(s.error);
+  if (!s.id) throw new Error('Den sparade ritningen saknar id. Spara den igen (Ctrl+S) och försök sedan.');
+  const r = await ntSystem.publish({
+    nr, rev, profil, kommentar, forslag, expectedVersion,
+    benamning: s.benamning, dimension: s.dimension, ntdrawId: s.id,
+    pdf: s.pdf, json: s.json, png: Buffer.from(png)
+  });
+  return { resultat: r };
+}));

@@ -5,6 +5,7 @@ Ritverktyg för träprofiler (Norsjö Trä AB), som Windows-program.
 - `app/index.html` – själva verktyget (samma fil som NT Ritverktyget i Claude, med PNG-export och lokala PDF-bibliotek).
 - `app/vendor/` – jsPDF 4.2.1 och svg2pdf.js 2.9.0 läggs in automatiskt vid bygget (`scripts/prepare.js`), så att PDF fungerar utan internet.
 - `main.js` – fönster, meny, "Spara som"-dialog och automatiska uppdateringar.
+- `ntsystem.js` – inloggning och publicering till NT System (Supabase).
 
 ## Spara och öppna ritningar
 
@@ -36,6 +37,20 @@ Ritverktyg för träprofiler (Norsjö Trä AB), som Windows-program.
 - Ritningar som bara finns i NT System ligger i `app/ntsystem-ritningar.json` (kopierade 2026-12-16) och räknas som upptagna nummer. **Rita om** börjar en ny ritning med samma nummer; vN i NT System motsvarar rev A, B, C … (v1 = A). R.125a, R.125b, R.Panel, R.Panel2 och R.RIBB har fått R.138–R.141 och R.300; det gamla numret visas som "tidigare".
 - Vid sparning kontrollerar NT Draw att numret inte redan tillhör en annan ritning (varje ritning har ett `id` i JSON-filen). Två datorer som reserverar samtidigt innan SharePoint hunnit synka kan ändå få samma nummer – då varnar den som sparar sist.
 - `Innehållsförteckning.pdf` i ritningsmappen uppdateras efter varje sparad ritning, för kollegor utan NT Draw.
+
+### Publicera till NT System
+
+**Arkiv → Publicera till NT System (Ctrl+Shift+P)** eller knappen **Publicera till NT System** lägger den sparade revisionen som ny version i NT Systems Ritningsbank.
+
+- Det är alltid den **sparade** revisionen som publiceras: PDF och JSON läses från ritningsmappen. Har ritningen osparade ändringar måste den sparas först.
+- Bara R.100–R.399 kan publiceras (det är de serierna som visas i NT System).
+- Man loggar in med sitt vanliga NT System-konto. Bara **admin** får publicera; databasen nekar alla andra. Lösenordet sparas inte, bara inloggningen (krypterad med Windows). **Arkiv → Logga ut från NT System** tar bort den.
+- Dialogen visar vad som händer innan något skickas: ny ritning eller ny version (vN), ändrad benämning/dimension och öppna ändringsförslag från hyveln som kan bockas av.
+- **Benämning och dimension** följer med från NT Draw. **Kuttrar, schims och övrigt** ändras bara i NT System och rörs inte.
+- NT Systems versionsnummer (v1, v2 …) räknas upp även när schims ändras i NT System, så vN och rev A/B/C följs inte åt. Varje version från NT Draw sparar sin revisionsbokstav, och NT System visar t.ex. "v7 · NT Draw rev C".
+- Samma revision kan inte publiceras två gånger, och ett nummer som redan hör till en annan NT Draw-ritning (annat `id`) stoppas.
+- Omnumrerade ritningar (R.125a → R.138 osv.) måste ha bytt nummer i NT System först (Ritningsbank → Byt nummer eller profil), annars stoppar NT Draw publiceringen så att det inte blir dubbletter.
+- Filerna hamnar i NT Systems privata lagring som `<nr>/v<N>.pdf`, `.png` (förhandsbild, 300 dpi) och `.json`.
 
 ### Filformatet (JSON)
 
